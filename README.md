@@ -20,7 +20,7 @@ git clone https://github.com/asax70/support-docs.git
 
 ```powershell
 cd src-tauri
-cargo build --release
+cargo build --release --features custom-protocol
 cd ..
 powershell -ExecutionPolicy Bypass -File .\package_desktop.ps1
 ```

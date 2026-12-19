@@ -45,7 +45,7 @@ $env:ANDROID_NATIVE_API_LEVEL = '24'
 
 Write-Host '[1/4] Building Rust core for aarch64-linux-android (release)...'
 Push-Location (Join-Path $root 'src-tauri')
-& cargo build --release --lib --target aarch64-linux-android
+& cargo build --release --lib --target aarch64-linux-android --features custom-protocol
 $cargoExit = $LASTEXITCODE
 Pop-Location
 if ($cargoExit -ne 0) { throw "cargo build failed with exit code $cargoExit" }

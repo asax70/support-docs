@@ -7,7 +7,7 @@ $cargoBin = Join-Path $env:USERPROFILE '.cargo\bin'
 if (Test-Path $cargoBin) { $env:Path = "$cargoBin;$env:Path" }
 
 $manifestPath = Join-Path $root 'src-tauri\Cargo.toml'
-& cargo build --release --manifest-path $manifestPath
+& cargo build --release --features custom-protocol --manifest-path $manifestPath
 if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed ($LASTEXITCODE)" }
 
 $exe = Join-Path $root 'src-tauri\target\release\support-docs.exe'
