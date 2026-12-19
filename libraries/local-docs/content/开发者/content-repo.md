@@ -1,0 +1,62 @@
+---
+title: 内容仓库规范
+description: 在 GitHub 上按数据库组织 Markdown 内容并自动发布 Release。
+category: 开发者
+updated: 2026-12-20
+---
+
+每个数据库对应一个 GitHub 项目（内容仓库），只需要放 Markdown 文档和文档引用的资源文件。不要把客户端代码、构建产物和私钥放进去。当前原型会把图片打包下载，但正文渲染暂不显示图片，只保留图片的替代文本；抓取飞书 / Google 文档时图片也以占位文本保留。
+
+## 目录结构
+
+每个数据库的文档统一放在项目中的一个大目录下：
+
+```
+local-docs/
+  libraries/
+    <library-id>/
+      content/
+        getting-started.md
+        guides/
+          chinese-search.md
+        assets/
+          screenshot.png
+  libraries.json
+```
+
+客户端侧每个数据库的索引文件位于 `libraries/<library-id>/docs.db`，由客户端本地生成，不需要提交到仓库。`libraries.json` 注册数据库 ID、名称、描述和 manifest 来源。Windows 桌面端与 Android APK 共用 Tauri 2 + Rust 核心（`src-tauri/`）和 `web/` 前端，并实现与 Python 服务端相同的数据库表结构、CJK 二元组分词（`cjk-bigram-v1`）与 bm25 权重，因此任意一端生成的预构建 `docs.db` 都可以被其他端直接校验和使用。
+
+Android 工程位于 `src-tauri/gen/android/`，由 `tauri android init` 生成，包名为 `com.supportdocs.desktop`，最低支持 Android 7.0（API 24）。移动端数据目录通过 Tauri 的 `app_local_data_dir()` 定位到应用私有目录；首次启动会把打包进二进制的 `dist/manifest.json`、`dist/docs-bundle.zip` 和 `dist/docs.db` 写入私有目录，解包示例库并安装预构建索引。Android 目标使用 rustls 访问 HTTPS 更新源，不依赖系统 OpenSSL。使用项目根目录的 `package_android.ps1` 可一键交叉编译 arm64-v8a Release 库、组装 Gradle APK 并签名，产物输出到 `release/`。
+
+推荐每个文件的 frontmatter 至少包含 `title`、`description`、`category`、`updated` 四个字段。文件名使用小写英文和连字符，方便在 URL 和索引里定位。
+
+## 打包发布
+
+仓库内置的 GitHub Actions 工作流会在推送到 `main` 或打 `v*` 标签时运行：
+
+```bash
+python pack.py --content libraries/<library-id>/content --out dist
+```
+
+产物包括 `manifest.json`、`docs-bundle.zip` 和 `docs.db` 预构建索引，并创建一个 Release 上传这三个文件。客户端把这个 Release 的地址填到对应数据库的 `manifest` 中即可：
+
+```
+https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
+```
+
+客户端不需要调用 GitHub API，也就不会受到每小时 60 次的未登录限流影响。`docs.db` 是预构建的 SQLite FTS5 索引，客户端校验后会直接安装；旧 manifest 没有 `index` 字段时仍会自动回退到本地重建索引。
+
+## 抓取飞书 / Google 文档
+
+如果数据库内容来自指定的飞书或 Google 文档，在仓库根目录的 `sources.json` 的 `documents` 中逐条填写文档链接、目标数据库 `library` 和输出 `path`。在 Actions 中手动运行 **Import specified documents**（只有 `workflow_dispatch`，没有默认定时触发），并配置相应的 Secrets：
+
+- 飞书：`FEISHU_APP_ID` + `FEISHU_APP_SECRET`，或 `FEISHU_ACCESS_TOKEN`
+- Google：`GOOGLE_SERVICE_ACCOUNT_JSON`、`GOOGLE_ACCESS_TOKEN` 或 `GOOGLE_API_KEY`
+
+手动运行后导入脚本只抓取 `sources.json` 中列出的文档并提交到 `libraries/<library-id>/content/`，随后由发布工作流生成新的 Release。凭证只保存在 GitHub Secrets 或本地环境变量中，不进入客户端。
+
+## 版本号规则
+
+`contentVersion` 建议使用日期加序号，例如 `2026.12.19-1`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。
+
+如果 manifest 结构发生不兼容变化，要提升 `schemaVersion`。旧客户端遇到不认识的 `schemaVersion` 会拒绝更新并提示升级应用。

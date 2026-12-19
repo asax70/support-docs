@@ -1,0 +1,232 @@
+# 支持文档（local-docs）
+
+一个“内容在本地、搜索也在本地”的文档工具：**Windows 桌面便携版**与 **Android APK**（Tauri 2 + Rust + 原生 SQLite FTS5）以及用于开发/维护的 Python 标准库服务端共用同一套 `web/` 前端和检索规则。前端交互参考 Starlight 文档站的 Ctrl+K 搜索面板，支持道馆 / Codex / Gemini 三套主题。
+
+当前版本：**1.0.0**。GitHub 仓库：<https://github.com/asax70/support-docs>（Releases 提供打包好的桌面便携版与 Android APK）。
+
+## 快速开始
+
+克隆源码：
+
+```powershell
+git clone https://github.com/asax70/support-docs.git
+```
+
+### 桌面便携版
+
+解压 `release/SupportDocs-Windows-x64-portable.zip` 到任意可写目录，双击 `support-docs.exe` 即可使用，无需安装 Python 或 Node。数据目录就是 exe 所在目录，包含 `libraries.json`、`libraries/` 和 `dist/`；设置 `LOCALDOCS_DATA_DIR` 可覆盖数据目录。
+
+从源码构建与打包：
+
+```powershell
+cd src-tauri
+cargo build --release
+cd ..
+powershell -ExecutionPolicy Bypass -File .\package_desktop.ps1
+```
+
+### Android APK
+
+将 `release/SupportDocs-Android-arm64-v1.0.0.apk` 传到 Android 7.0+（arm64-v8a）手机安装即可。首次启动会在应用私有目录解包内置的“支持文档”示例库并安装预构建索引，之后可离线搜索和阅读；新建数据库、填写 GitHub Release 更新源、手动检查更新和主题切换与桌面端一致。应用使用 rustls 访问 HTTPS，更新源无需额外 TLS 动态库。
+
+本机已配置 Android SDK 37、Build-Tools 37.0.0、NDK 29.0.13846066、JDK 21 与 Rust 四个 Android 目标。重新构建 APK：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\package_android.ps1
+```
+
+脚本会交叉编译 arm64-v8a Release 库、写入 `src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/`、调用 Gradle 组装 Release APK、zipalign 并用 `src-tauri/gen/android/keystore.properties` 指向的本地密钥签名，最终输出到 `release/`。发布密钥默认位于 `%USERPROFILE%\.android\supportdocs-release.keystore`，不要提交到仓库。若 `gen/android/` 被删除，先运行 `tauri android init --ci --skip-targets-install` 重新生成，并恢复 `app/src/main/res/mipmap-*` 与 `values/ic_launcher_background.xml` 图标资源；Tauri CLI 2.13.1 在这台 Windows 上的自动符号链接步骤会报 `os error 2`，因此脚本绕过 CLI 的 Gradle 阶段，直接调用 `gradlew`。
+
+### Python 服务端（开发与维护）
+
+```bash
+cd local-docs
+python main.py
+# 浏览器打开 http://127.0.0.1:8765
+```
+
+启动时会读取 `libraries.json` 中的数据库列表，对每个库分别扫描 `libraries/<id>/content/` 下的 Markdown 并增量写入 `libraries/<id>/docs.db`（桌面端启动流程相同）。侧栏左上角可切换数据库，顶栏“检查更新”可单独选择某个数据库更新。按 `Ctrl+K`（或 `/`）打开搜索。
+
+## 功能
+
+- **Ctrl+K 搜索对话框**：280ms 防抖、`AbortController` 取消旧请求、`↑↓` 选择、`Enter` 打开、点击子结果跳转到对应小节
+- **中文全文检索**：汉字按相邻两字切二元组、英文按小写单词切分，入库与查询使用同一套规则；FTS5 + bm25 排序（标题 8、小节标题 4、正文 1）
+- **文档 + 小节两级结果**：命中按文档分组，主摘要 + 最多 3 条小节子结果，带 `<mark>` 高亮
+- **文档阅读页**：安全的轻量 Markdown 渲染（标题、段落、列表、代码块、引用、表格）
+- **下载/更新（按数据库）**：每个数据库在 `libraries.json` 里配置一个 manifest；点“检查更新”后选择具体数据库，读取它的 manifest 对比版本并校验本地文件哈希 → 必要时下载 bundle → SHA-256 校验（整包 + 逐文件 + 文件数）→ 解压到临时目录 → 原子替换该库的 `content/`；如果 manifest 带 `index` 字段，还会下载并校验预构建 `docs.db`（SQLite 完整性、分词器、版本、文档列表与数量），校验失败自动回退本地重建 → 只更新该库索引；失败保留旧版本
+
+## 数据库注册表（libraries.json）
+
+```json
+{
+  "libraries": [
+    {
+      "id": "local-docs",
+      "name": "支持文档",
+      "description": "支持文档的示例文档库",
+      "manifest": "dist/manifest.json"
+    }
+  ]
+}
+```
+
+- 一个 GitHub 项目对应一个数据库：`id` 决定目录 `libraries/<id>/`，该库的全部文档放在 `libraries/<id>/content/` 这一个目录下。
+- `manifest` 可写相对项目根目录的路径（如 `dist/manifest.json`），也可以直接写 GitHub Release 的 https 地址；留空表示该库暂不配置更新源。
+- 在界面侧栏“数据库”下拉框右侧点击 `+` 即可新建数据库：填写 ID、名称、描述和可选的 manifest，服务会自动创建 `libraries/<id>/content/` 与空索引 `docs.db`，写入 `libraries.json` 并切换过去。
+- 也可以手动新增：在 `libraries/<新 id>/content/` 放入文档，再往 `libraries.json` 的 `libraries` 数组加一项，重启服务即可。
+
+## 目录结构
+
+```
+local-docs/
+  main.py             # HTTP 服务 + 多库 JSON API + 静态文件
+  search_core.py      # 分词、Markdown 解析、FTS5 索引、搜索、片段高亮、Markdown 渲染
+  pack.py             # 把某个库的 content/ 打成 docs-bundle.zip + 预构建 docs.db + manifest.json
+  sync.py             # 从 manifest 下载并原子更新指定库的内容目录与预构建索引
+  import_docs.py      # 按 sources.json 抓取指定飞书 / Google 文档并转成 Markdown
+  importers/          # 飞书、Google Docs 来源适配与 Markdown 转换（纯标准库）
+  sources.json        # 要抓取的指定文档列表（维护者填写）
+  libraries.json      # 数据库注册表：库 id / 名称 / manifest 来源
+  libraries/<id>/content/   # 该库的 Markdown 文档与 .content-version
+  libraries/<id>/docs.db    # 该库的 SQLite 索引（git 忽略）
+  web/                # 前端：index.html / app.js / style.css（桌面端与 Python 服务端共用）
+  src-tauri/          # Tauri 2 + Rust 桌面端/Android 共用核心（索引/搜索/渲染/同步）、命令层与配置
+  src-tauri/tests/    # Rust 黄金对比测试（对齐 Python search_core）与同步/API/首启种子测试
+  src-tauri/icons/    # 桌面图标与 Android 各密度启动图标（含 icon-source.png 源图）
+  src-tauri/gen/android/  # Tauri 生成的 Android Gradle 工程（本地签名配置与构建产物均被忽略）
+  package_desktop.ps1 # 构建 Windows 解压即用便携 zip，输出到 release/
+  package_android.ps1 # 构建并签名 Android arm64-v8a APK，输出到 release/
+  release/            # 便携版打包产物（git 忽略）
+  dist/               # pack.py 输出（git 忽略）
+  .github/workflows/publish-content.yml  # 放到内容仓库后自动发布 Release
+```
+
+桌面端与 Android 端前端通过 `web/app.js` 中的 `api()` 统一适配：浏览器模式走 `fetch('/api/...')`，检测到 Tauri 注入的 `window.__TAURI__.core.invoke` 时改走单个 `api_request(method, path, body)` 命令，其余业务代码无需分叉。Android 端 `src-tauri/src/api.rs` 的 `resolve_app_data_root()` 将数据目录切到应用私有目录并执行首启示例库种子；桌面端仍保持 exe 目录 / `LOCALDOCS_DATA_DIR` 逻辑。
+
+## API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/libraries` | 列出所有数据库及其文档数、内容版本、是否配置更新源 |
+| POST | `/api/libraries` | 新建数据库（body：`{id, name, description, manifest}`），创建目录和空索引并写入注册表 |
+| GET | `/api/search?q=&limit=10&offset=0&library=<id>` | 在指定数据库（缺省第一个库）中搜索，返回按文档分组的结果 |
+| GET | `/api/docs?library=<id>` | 指定数据库的文档列表 |
+| GET | `/api/doc?path=...&library=<id>` | 单个文档渲染后的 HTML 与目录 |
+| GET | `/api/status?library=<id>` | 索引统计、内容版本、是否配置更新源 |
+| POST | `/api/update?library=<id>` | 只按该库配置的 manifest 检查并更新该库内容 |
+| POST | `/api/reindex?library=<id>` | 只重建指定数据库的本地索引 |
+
+## 测试下载/更新流程
+
+```bash
+# 1. 打包示例库当前内容，生成 dist/manifest.json、docs-bundle.zip 与预构建 docs.db
+python pack.py --content libraries/local-docs/content --out dist --version 2026.12.18-demo
+
+# 2. 启动服务（默认读取 libraries.json；--manifest 可临时覆盖第一个库的更新源）
+python main.py
+# 或：python main.py --manifest dist/manifest.json
+
+# 3. 页面点“检查更新”并选择数据库，或命令行直接调用：
+curl -X POST "http://127.0.0.1:8765/api/update?library=local-docs"
+```
+
+正式环境里把 `--manifest` 换成内容仓库的 Release 固定地址即可：
+
+```
+https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
+```
+
+## 抓取指定飞书 / Google 文档（维护者使用）
+
+来源适配只负责在“发布前”把**明确指定的文档**抓成 Markdown；最终用户仍然只用本地客户端点“检查更新”，不需要登录飞书或谷歌，也不会在后台自动更新。
+
+1. 复制示例配置并填写要抓取的文档链接：
+
+```bash
+copy sources.example.json sources.json   # 或直接在 sources.json 的 documents 中添加
+```
+
+```json
+{
+  "documents": [
+    {
+      "id": "feishu-guide",
+      "source": "feishu",
+      "url": "https://xxx.feishu.cn/docx/xxxxxxxx",
+      "library": "local-docs",
+      "path": "入门/飞书文档.md",
+      "category": "入门"
+    },
+    {
+      "id": "gdocs-guide",
+      "source": "gdocs",
+      "url": "https://docs.google.com/document/d/xxxxxxxx/edit",
+      "library": "local-docs",
+      "path": "开发者/Google 文档.md",
+      "category": "开发者"
+    }
+  ]
+}
+```
+
+- `source`: `feishu` 或 `gdocs`；`url` 支持直接粘贴文档链接，也支持文档 id（飞书支持 `/docx/` 与 `/wiki/` 链接）。
+- `path`: 写到 `libraries/<library>/content/` 下的相对路径；省略时按 `分类/标题.md` 生成。
+- 只会抓取 `documents` 中列出的文档，不扫空间、不扫目录。`enabled: false` 可暂时停用某条。
+
+2. 配置凭证（环境变量，勿写进仓库）：
+
+```powershell
+# 飞书自建应用（也可直接用 FEISHU_ACCESS_TOKEN）
+$env:FEISHU_APP_ID = "cli_xxx"
+$env:FEISHU_APP_SECRET = "xxx"
+
+# Google：服务账号 JSON（或 GOOGLE_ACCESS_TOKEN / 仅公开文档用 GOOGLE_API_KEY）
+$env:GOOGLE_SERVICE_ACCOUNT_FILE = "credentials\google-service-account.json"
+```
+
+3. 抓取并写入内容目录：
+
+```bash
+python import_docs.py --list                  # 查看已配置的指定文档
+python import_docs.py                         # 抓取全部启用的文档
+python import_docs.py --only feishu-guide     # 只抓某一篇
+python import_docs.py --source feishu --url https://xxx.feishu.cn/docx/xxxx --library local-docs --path "入门/临时.md"
+python import_docs.py --dry-run               # 只抓取转换、不写文件
+```
+
+写入后的文档带 `title/category/source/source_id/source_url/source_revision` frontmatter。之后照常打包（`python pack.py --content libraries/local-docs/content --out dist`）并发布到 GitHub Release，客户端点“检查更新”即可下载。
+
+如果希望在自己的 GitHub 仓库里手动触发抓取：把凭证配置为仓库 Secrets（`FEISHU_APP_ID`/`FEISHU_APP_SECRET` 或 `FEISHU_ACCESS_TOKEN`，`GOOGLE_ACCESS_TOKEN` 或 `GOOGLE_SERVICE_ACCOUNT_JSON` 或 `GOOGLE_API_KEY`），在 Actions 里手动运行 **Import specified documents**（`workflow_dispatch`，没有默认定时触发）。它只抓取 `sources.json` 中列出的文档并提交内容，随后由 **Publish content bundle** 打包发布。
+
+> 转换会保留标题层级（映射到 Markdown `##` 及以下，避免与文档标题冲突）、段落、粗斜体、链接、列表、代码块、引用、分割线与表格；图片和嵌入的表格/多维表格目前以占位提示，不会下载二进制附件。
+
+## 自动更新开关
+
+`web` 顶栏“检查更新”菜单内有一个“自动更新”开关，**默认关闭并保存在浏览器 localStorage**：
+
+- 关闭时：服务端和前端都不会定时检查或下载，任何数据库的每次更新都必须由用户手动点击。
+- 开启后：前端才会在启动时及每 30 分钟检查并更新所有已配置更新源的数据库。
+- 服务端本身没有任何后台定时任务。
+
+## 路线
+
+1. ✅ 用 Tauri 2 + Rust 核心库（`src-tauri/`）封装同一套 `web/` 前端与 SQLite FTS5 访问，产出 Windows 解压即用便携版
+2. ✅ 安卓端沿用同一 Rust 核心库封装 arm64-v8a APK，数据目录改为应用私有目录，首启内置示例库种子
+3. 国内网络环境下为更新源增加镜像回退（jsDelivr / Cloudflare Pages / 对象存储）
+4. 需要时把分词结果在 CI 预计算，客户端只做导入；再考虑语义检索
+5. 安卓端后续可选：按 ABI 拆分/通用 APK、正式上架所需的 keystore 备份与签名策略、真机自动化回归
+
+## 验证
+
+```powershell
+# Rust 核心黄金对比测试 + 同步/API/Android 首启种子测试（包含 Python 生成的预构建 docs.db 兼容性）
+cd src-tauri
+cargo test
+```
+
+`package_android.ps1` 会在构建后自动调用 `apksigner verify` 并输出 APK 的 SHA-256；如需手工检查 APK 清单与原生库：
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\aapt2.exe" dump badging release\SupportDocs-Android-arm64-v1.0.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --verbose release\SupportDocs-Android-arm64-v1.0.0.apk
+```

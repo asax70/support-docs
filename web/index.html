@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-skin="dojo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>支持文档</title>
+  <link rel="stylesheet" href="/style.css">
+  <script>
+    // Apply saved theme before first paint to avoid a flash.
+    (function () {
+      try {
+        var t = localStorage.getItem('localdocs-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+        var s = localStorage.getItem('localdocs-skin');
+        if (s === 'codex' || s === 'dojo' || s === 'gemini') document.documentElement.dataset.skin = s;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="icon-github" viewBox="0 0 16 16">
+      <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+    </symbol>
+    
+  </svg>
+  <a class="skip-link" href="#app">跳到正文</a>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="文档导航">
+      <a class="site-title" href="#/" aria-label="支持文档首页">
+        <span class="site-title-cn" id="site-title-cn">支持文档</span>
+        <span class="site-title-latin" id="site-title-latin">Support Docs</span>
+      </a>
+      <div class="library-picker">
+        <label class="library-label" for="library-select">数据库</label>
+        <div class="library-picker-row">
+          <select class="library-select" id="library-select" aria-label="选择数据库"></select>
+          <button class="library-add-btn" id="new-library-btn" type="button" title="新建数据库" aria-label="新建数据库">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+          </button>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+      <div class="sidebar-footer">
+        <span class="status-pill" id="status-pill">正在加载索引…</span>
+      </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="打开导航">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <a class="mobile-title" id="mobile-title" href="#/">支持文档</a>
+        </div>
+
+        <button class="search-trigger" id="search-open" type="button" aria-label="搜索文档">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <span class="search-trigger-label">搜索</span>
+          <kbd class="search-trigger-kbd">Ctrl K</kbd>
+        </button>
+
+        <div class="topbar-right">
+          <div class="update-wrap">
+            <button class="icon-btn labeled" id="update-btn" type="button" title="选择数据库检查并下载更新" aria-label="检查更新" aria-haspopup="true" aria-expanded="false">
+              <svg class="icon-refresh" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/></svg>
+              <span class="btn-label">检查更新</span>
+            </button>
+            <div class="update-menu" id="update-menu" hidden role="menu" aria-label="选择要更新的数据库">
+              <div class="update-menu-head">
+                <div class="update-menu-label">检查单个数据库更新</div>
+                <label class="auto-toggle" title="默认关闭；开启后启动时及每 30 分钟自动检查并更新已配置更新源的数据库">
+                  <input type="checkbox" id="auto-update-toggle">
+                  <span class="auto-toggle-track" aria-hidden="true"></span>
+                  <span class="auto-toggle-text">自动更新</span>
+                </label>
+              </div>
+              <div class="update-menu-note" id="auto-update-note">已关闭 · 每次更新都需要手动点击</div>
+              <div id="update-list"></div>
+            </div>
+          </div>
+          <div class="theme-wrap">
+            <button class="icon-btn" id="theme-btn" type="button" title="主题" aria-label="切换主题" aria-haspopup="true" aria-expanded="false">
+              <svg class="theme-icon theme-icon-dojo" viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-github"/></svg>
+              <svg class="theme-icon theme-icon-codex" viewBox="149 149 418 418" aria-hidden="true">
+      <mask id="codex-cloud-mask-btn" fill="white">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M247.429 247.43C257.73 208.911 292.871 180.543 334.638 180.543C359.555 180.543 382.115 190.64 398.449 206.964C405.906 204.97 413.743 203.905 421.829 203.905C471.681 203.906 512.096 244.32 512.096 294.173C512.096 302.259 511.031 310.096 509.037 317.553C525.361 333.887 535.458 356.446 535.458 381.364C535.458 423.131 507.09 458.271 468.571 468.572C458.271 507.091 423.131 535.459 381.364 535.459C356.446 535.459 333.886 525.362 317.552 509.037C310.095 511.031 302.258 512.097 294.172 512.097C244.319 512.097 203.906 471.682 203.906 421.829C203.906 413.743 204.969 405.905 206.963 398.448C190.639 382.115 180.543 359.555 180.543 334.638C180.543 292.871 208.91 257.73 247.429 247.43Z"/>
+      </mask>
+      <path fill="currentColor" mask="url(#codex-cloud-mask-btn)" d="M247.429 247.43L252.746 267.312L264.238 264.239L267.311 252.747L247.429 247.43ZM334.638 180.543L334.638 159.962L334.638 159.962L334.638 180.543ZM398.449 206.964L383.9 221.521L392.297 229.913L403.765 226.846L398.449 206.964ZM421.829 203.905L421.829 183.325L421.829 183.325L421.829 203.905ZM512.096 294.173L532.677 294.173L532.677 294.173L512.096 294.173ZM509.037 317.553L489.155 312.236L486.087 323.705L494.48 332.102L509.037 317.553ZM535.458 381.364L556.039 381.364L556.039 381.364L535.458 381.364ZM468.571 468.572L463.255 448.69L451.762 451.763L448.689 463.255L468.571 468.572ZM381.364 535.459L381.364 556.04L381.364 556.04L381.364 535.459ZM317.552 509.037L332.101 494.481L323.704 486.088L312.235 489.155L317.552 509.037ZM294.172 512.097L294.172 532.678L294.173 532.678L294.172 512.097ZM203.906 421.829L183.325 421.829L183.325 421.829L203.906 421.829ZM206.963 398.448L226.845 403.765L229.912 392.297L221.52 383.9L206.963 398.448ZM180.543 334.638L159.962 334.638L159.962 334.639L180.543 334.638ZM247.429 247.43L267.311 252.747C275.266 223.003 302.423 201.124 334.638 201.124L334.638 180.543L334.638 159.962C283.319 159.962 240.195 194.819 227.547 242.113L247.429 247.43ZM334.638 180.543L334.638 201.124C353.88 201.124 371.268 208.896 383.9 221.521L398.449 206.964L412.997 192.407C392.962 172.383 365.231 159.962 334.638 159.962L334.638 180.543ZM398.449 206.964L403.765 226.846C409.506 225.311 415.557 224.486 421.829 224.486L421.829 203.905L421.829 183.325C411.929 183.325 402.305 184.629 393.132 187.082L398.449 206.964ZM421.829 203.905L421.828 224.486C460.315 224.486 491.516 255.687 491.516 294.173L512.096 294.173L532.677 294.173C532.677 232.953 483.048 183.325 421.829 183.325L421.829 203.905ZM512.096 294.173L491.516 294.173C491.516 300.444 490.69 306.494 489.155 312.236L509.037 317.553L528.919 322.87C531.372 313.698 532.677 304.074 532.677 294.173L512.096 294.173ZM509.037 317.553L494.48 332.102C507.105 344.735 514.877 362.122 514.877 381.364L535.458 381.364L556.039 381.364C556.039 350.771 543.618 323.04 523.594 303.005L509.037 317.553ZM535.458 381.364L514.877 381.364C514.877 413.578 492.999 440.735 463.255 448.69L468.571 468.572L473.888 488.454C521.182 475.806 556.039 432.683 556.039 381.364L535.458 381.364ZM468.571 468.572L448.689 463.255C440.735 492.999 413.578 514.878 381.364 514.878L381.364 535.459L381.364 556.04C432.683 556.04 475.806 521.183 488.454 473.889L468.571 468.572ZM381.364 535.459L381.364 514.878C362.122 514.878 344.733 507.106 332.101 494.481L317.552 509.037L303.003 523.594C323.038 543.619 350.77 556.04 381.364 556.04L381.364 535.459ZM317.552 509.037L312.235 489.155C306.493 490.691 300.443 491.516 294.172 491.516L294.172 512.097L294.173 532.678C304.073 532.678 313.698 531.372 322.869 528.919L317.552 509.037ZM294.172 512.097L294.172 491.516C255.686 491.516 224.486 460.316 224.486 421.829L203.906 421.829L183.325 421.829C183.325 483.048 232.953 532.678 294.172 532.678L294.172 512.097ZM203.906 421.829L224.486 421.829C224.486 415.555 225.311 409.504 226.845 403.765L206.963 398.448L187.081 393.131C184.627 402.307 183.325 411.932 183.325 421.829L203.906 421.829ZM206.963 398.448L221.52 383.9C208.895 371.268 201.124 353.88 201.124 334.638L180.543 334.638L159.962 334.639C159.962 365.231 172.382 392.962 192.406 412.997L206.963 398.448ZM180.543 334.638L201.124 334.638C201.124 302.423 223.002 275.266 252.746 267.312L247.429 247.43L242.112 227.547C194.818 240.195 159.962 283.319 159.962 334.638L180.543 334.638Z"/>
+      <path d="M436.706 408.738H370.021" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>
+      <path d="M276.533 309.154L303.468 357.831C304.433 359.575 304.412 361.698 303.414 363.423L276.533 409.854" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>
+              </svg>
+              <img class="theme-icon theme-icon-gemini" src="/gemini-icon.png" alt="" aria-hidden="true">
+            </button>
+            <div class="theme-menu" id="theme-menu" hidden role="menu" aria-label="主题设置">
+              <div class="theme-menu-label">外观主题</div>
+              <button class="theme-option" type="button" role="menuitemradio" data-skin="dojo" aria-checked="true">
+                <span class="theme-swatch swatch-dojo"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-github"/></svg></span>
+                <span class="theme-option-text"><strong>道馆</strong><small>默认 · 暖色纸墨</small></span>
+                <span class="theme-check">✓</span>
+              </button>
+              <button class="theme-option" type="button" role="menuitemradio" data-skin="codex" aria-checked="false">
+                <span class="theme-swatch swatch-codex"><svg viewBox="149 149 418 418" aria-hidden="true">
+      <mask id="codex-cloud-mask-opt" fill="white">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M247.429 247.43C257.73 208.911 292.871 180.543 334.638 180.543C359.555 180.543 382.115 190.64 398.449 206.964C405.906 204.97 413.743 203.905 421.829 203.905C471.681 203.906 512.096 244.32 512.096 294.173C512.096 302.259 511.031 310.096 509.037 317.553C525.361 333.887 535.458 356.446 535.458 381.364C535.458 423.131 507.09 458.271 468.571 468.572C458.271 507.091 423.131 535.459 381.364 535.459C356.446 535.459 333.886 525.362 317.552 509.037C310.095 511.031 302.258 512.097 294.172 512.097C244.319 512.097 203.906 471.682 203.906 421.829C203.906 413.743 204.969 405.905 206.963 398.448C190.639 382.115 180.543 359.555 180.543 334.638C180.543 292.871 208.91 257.73 247.429 247.43Z"/>
+      </mask>
+      <path fill="currentColor" mask="url(#codex-cloud-mask-opt)" d="M247.429 247.43L252.746 267.312L264.238 264.239L267.311 252.747L247.429 247.43ZM334.638 180.543L334.638 159.962L334.638 159.962L334.638 180.543ZM398.449 206.964L383.9 221.521L392.297 229.913L403.765 226.846L398.449 206.964ZM421.829 203.905L421.829 183.325L421.829 183.325L421.829 203.905ZM512.096 294.173L532.677 294.173L532.677 294.173L512.096 294.173ZM509.037 317.553L489.155 312.236L486.087 323.705L494.48 332.102L509.037 317.553ZM535.458 381.364L556.039 381.364L556.039 381.364L535.458 381.364ZM468.571 468.572L463.255 448.69L451.762 451.763L448.689 463.255L468.571 468.572ZM381.364 535.459L381.364 556.04L381.364 556.04L381.364 535.459ZM317.552 509.037L332.101 494.481L323.704 486.088L312.235 489.155L317.552 509.037ZM294.172 512.097L294.172 532.678L294.173 532.678L294.172 512.097ZM203.906 421.829L183.325 421.829L183.325 421.829L203.906 421.829ZM206.963 398.448L226.845 403.765L229.912 392.297L221.52 383.9L206.963 398.448ZM180.543 334.638L159.962 334.638L159.962 334.639L180.543 334.638ZM247.429 247.43L267.311 252.747C275.266 223.003 302.423 201.124 334.638 201.124L334.638 180.543L334.638 159.962C283.319 159.962 240.195 194.819 227.547 242.113L247.429 247.43ZM334.638 180.543L334.638 201.124C353.88 201.124 371.268 208.896 383.9 221.521L398.449 206.964L412.997 192.407C392.962 172.383 365.231 159.962 334.638 159.962L334.638 180.543ZM398.449 206.964L403.765 226.846C409.506 225.311 415.557 224.486 421.829 224.486L421.829 203.905L421.829 183.325C411.929 183.325 402.305 184.629 393.132 187.082L398.449 206.964ZM421.829 203.905L421.828 224.486C460.315 224.486 491.516 255.687 491.516 294.173L512.096 294.173L532.677 294.173C532.677 232.953 483.048 183.325 421.829 183.325L421.829 203.905ZM512.096 294.173L491.516 294.173C491.516 300.444 490.69 306.494 489.155 312.236L509.037 317.553L528.919 322.87C531.372 313.698 532.677 304.074 532.677 294.173L512.096 294.173ZM509.037 317.553L494.48 332.102C507.105 344.735 514.877 362.122 514.877 381.364L535.458 381.364L556.039 381.364C556.039 350.771 543.618 323.04 523.594 303.005L509.037 317.553ZM535.458 381.364L514.877 381.364C514.877 413.578 492.999 440.735 463.255 448.69L468.571 468.572L473.888 488.454C521.182 475.806 556.039 432.683 556.039 381.364L535.458 381.364ZM468.571 468.572L448.689 463.255C440.735 492.999 413.578 514.878 381.364 514.878L381.364 535.459L381.364 556.04C432.683 556.04 475.806 521.183 488.454 473.889L468.571 468.572ZM381.364 535.459L381.364 514.878C362.122 514.878 344.733 507.106 332.101 494.481L317.552 509.037L303.003 523.594C323.038 543.619 350.77 556.04 381.364 556.04L381.364 535.459ZM317.552 509.037L312.235 489.155C306.493 490.691 300.443 491.516 294.172 491.516L294.172 512.097L294.173 532.678C304.073 532.678 313.698 531.372 322.869 528.919L317.552 509.037ZM294.172 512.097L294.172 491.516C255.686 491.516 224.486 460.316 224.486 421.829L203.906 421.829L183.325 421.829C183.325 483.048 232.953 532.678 294.172 532.678L294.172 512.097ZM203.906 421.829L224.486 421.829C224.486 415.555 225.311 409.504 226.845 403.765L206.963 398.448L187.081 393.131C184.627 402.307 183.325 411.932 183.325 421.829L203.906 421.829ZM206.963 398.448L221.52 383.9C208.895 371.268 201.124 353.88 201.124 334.638L180.543 334.638L159.962 334.639C159.962 365.231 172.382 392.962 192.406 412.997L206.963 398.448ZM180.543 334.638L201.124 334.638C201.124 302.423 223.002 275.266 252.746 267.312L247.429 247.43L242.112 227.547C194.818 240.195 159.962 283.319 159.962 334.638L180.543 334.638Z"/>
+      <path d="M436.706 408.738H370.021" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>
+      <path d="M276.533 309.154L303.468 357.831C304.433 359.575 304.412 361.698 303.414 363.423L276.533 409.854" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>
+              </svg></span>
+                <span class="theme-option-text"><strong>Codex</strong><small>中性深色 · 系统无衬线</small></span>
+                <span class="theme-check">✓</span>
+              </button>
+              <button class="theme-option" type="button" role="menuitemradio" data-skin="gemini" aria-checked="false">
+                <span class="theme-swatch swatch-gemini"><img src="/gemini-icon.png" alt=""></span>
+                <span class="theme-option-text"><strong>Gemini</strong><small>浅色 · 蓝调渐变</small></span>
+                <span class="theme-check">✓</span>
+              </button>
+              <div class="theme-menu-sep"></div>
+              <div class="theme-mode-row">
+                <span>明暗</span>
+                <div class="theme-mode-toggle" role="group" aria-label="明暗模式">
+                  <button type="button" data-mode="dark" aria-pressed="true">深色</button>
+                  <button type="button" data-mode="light" aria-pressed="false">浅色</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-row">
+        <main id="app" class="content" tabindex="-1" aria-live="polite">
+          <div class="loading">加载中…</div>
+        </main>
+        <aside class="right-sidebar" id="right-sidebar" aria-label="本页目录">
+          <div class="right-title">本页目录</div>
+          <nav class="toc-nav" id="toc-nav"></nav>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="search-dialog" class="search-dialog" aria-label="搜索文档">
+    <div class="search-head">
+      <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="search-input" type="search" placeholder="搜索文档" autocomplete="off" spellcheck="false"
+             aria-label="搜索关键词" enterkeyhint="search">
+      <button type="button" class="search-clear" id="search-clear" hidden>清除</button>
+      <kbd class="esc-hint">Esc</kbd>
+    </div>
+    <div id="search-results" class="search-results" role="listbox" aria-label="搜索结果"></div>
+    <div class="search-foot">
+      <span class="foot-hints"><kbd>↑</kbd><kbd>↓</kbd><span>选择</span><kbd>Enter</kbd><span>打开</span><kbd>Esc</kbd><span>关闭</span></span>
+      <span id="search-meta" class="search-meta"></span>
+    </div>
+  </dialog>
+
+  <dialog id="new-library-dialog" class="form-dialog" aria-labelledby="new-library-title">
+    <form id="new-library-form" class="form-dialog-inner" novalidate>
+      <div class="form-dialog-head">
+        <h2 id="new-library-title">新建数据库</h2>
+        <button type="button" class="form-close" id="new-library-close" aria-label="关闭">×</button>
+      </div>
+      <label class="field">
+        <span>数据库 ID <em>目录名：字母、数字、-、_</em></span>
+        <input id="new-library-id" name="id" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*"
+               placeholder="例如 my-docs" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>显示名称</span>
+        <input id="new-library-name" name="name" required maxlength="80" placeholder="例如 我的文档库" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>描述（可选）</span>
+        <input id="new-library-description" name="description" maxlength="300" placeholder="这个数据库放什么内容" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>更新源 manifest（可选）</span>
+        <input id="new-library-manifest" name="manifest" placeholder="GitHub Release 的 manifest.json 地址，或留空稍后配置" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="form-error" id="new-library-error" role="alert" hidden></p>
+      <div class="form-dialog-actions">
+        <button type="button" class="btn-secondary" id="new-library-cancel">取消</button>
+        <button type="submit" class="btn-primary" id="new-library-submit">创建数据库</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

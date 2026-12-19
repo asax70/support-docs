@@ -1,0 +1,24 @@
+{
+  "documents": [
+    {
+      "id": "feishu-getting-started",
+      "source": "feishu",
+      "url": "https://your-domain.feishu.cn/docx/xxxxxxxxxxxxxxxx",
+      "library": "local-docs",
+      "path": "入门/飞书示例文档.md",
+      "category": "入门",
+      "title": "可选：覆盖文档标题",
+      "description": "从飞书导入的示例文档",
+      "enabled": true
+    },
+    {
+      "id": "gdocs-search-design",
+      "source": "gdocs",
+      "url": "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/edit",
+      "library": "local-docs",
+      "path": "开发者/Google 文档示例.md",
+      "category": "开发者",
+      "enabled": true
+    }
+  ]
+}

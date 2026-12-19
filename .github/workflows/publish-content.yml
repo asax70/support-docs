@@ -1,0 +1,34 @@
+name: Publish content bundle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve library content directory
+        id: library
+        run: |
+          CONTENT_DIR=$(python -c "import json; data=json.load(open('libraries.json', encoding='utf-8')); print('libraries/' + data['libraries'][0]['id'] + '/content')")
+          echo "content_dir=$CONTENT_DIR" >> "$GITHUB_OUTPUT"
+      - name: Pack manifest + bundle
+        run: python pack.py --content "${{ steps.library.outputs.content_dir }}" --out dist --version "${{ github.ref_name }}-${GITHUB_RUN_NUMBER}"
+      - name: Upload Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="content-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" dist/manifest.json dist/docs-bundle.zip dist/docs.db \
+            --title "Content ${GITHUB_RUN_NUMBER}" \
+            --notes-file <(echo "Automated content bundle from ${GITHUB_SHA}") || \
+          gh release upload "$TAG" dist/manifest.json dist/docs-bundle.zip dist/docs.db --clobber

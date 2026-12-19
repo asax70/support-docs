@@ -1,0 +1,385 @@
+{
+  "tokens": [
+    "搜索",
+    "索中",
+    "中文",
+    "support_docs",
+    "2026",
+    "单字"
+  ],
+  "meta": {
+    "title": "搜索与渲染测试",
+    "description": "包含 \"引号\" 与 **粗体** 的描述",
+    "category": "开发者",
+    "updated": "2026-12-20"
+  },
+  "plain": "搜索与渲染测试 前言支持 加粗、下划线、斜体、inline code 与 安全链接。 危险链接：恶意) 和图片 示意图 以及 。 中文搜索 搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。 def hello(): print(\"<b>not html</b>\") 表格与列表 名称 说明 中文 搜索 single code 第一项 第二项 加粗 有序一 有序二 引用段落 第二行 斜体 --- 重复标题 第一段重复标题的内容。 重复标题 第二段重复标题的内容。 更深标题 H4 不拆分小节。",
+  "render": "<h1 id=\"sec-搜索与渲染测试\">搜索与渲染测试</h1>\n<p>前言支持 <strong>加粗</strong>、<strong>下划线</strong>、<em>斜体</em>、<code>inline code</code> 与 <a href=\"https://example.com/a?x=1&amp;amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">安全链接</a>。</p>\n<p>危险链接：恶意) 和图片 示意图 以及 图片。</p>\n<h2 id=\"sec-中文搜索\">中文搜索</h2>\n<p>搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。</p>\n<pre><code class=\"language-python\">def hello():\n    print(&quot;&lt;b&gt;not html&lt;/b&gt;&quot;)</code></pre>\n<h3 id=\"sec-表格与列表\">表格与列表</h3>\n<div class=\"table-wrap\"><table><thead><tr><th>名称</th><th>说明</th></tr></thead><tbody><tr><td>中文</td><td><strong>搜索</strong></td></tr><tr><td>single</td><td><code>code</code></td></tr></tbody></table></div>\n<ul><li>第一项</li><li>第二项 <strong>加粗</strong></li></ul>\n<ol><li>有序一</li><li>有序二</li></ol>\n<blockquote><p>引用段落 第二行 <em>斜体</em></p></blockquote>\n<hr>\n<h2 id=\"sec-重复标题\">重复标题</h2>\n<p>第一段重复标题的内容。</p>\n<h2 id=\"sec-重复标题\">重复标题</h2>\n<p>第二段重复标题的内容。</p>\n<h4 id=\"sec-更深标题\">更深标题</h4>\n<p>H4 不拆分小节。</p>",
+  "parsed": {
+    "path": "sample.md",
+    "title": "搜索与渲染测试",
+    "description": "包含 \"引号\" 与 **粗体** 的描述",
+    "category": "开发者",
+    "updated": "2026-12-20",
+    "body": "# 搜索与渲染测试\n\n前言支持 **加粗**、__下划线__、*斜体*、`inline code` 与 [安全链接](https://example.com/a?x=1&y=2)。\n\n危险链接：[恶意](javascript:alert(1)) 和图片 ![示意图](https://example.com/a.png) 以及 ![](empty.png)。\n\n## 中文搜索\n\n搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。\n\n```python\ndef hello():\n    print(\"<b>not html</b>\")\n```\n\n### 表格与列表\n\n| 名称 | 说明 |\n| --- | --- |\n| 中文 | **搜索** |\n| single | `code` |\n\n- 第一项\n- 第二项 **加粗**\n\n1. 有序一\n2. 有序二\n\n> 引用段落\n> 第二行 *斜体*\n\n---\n## 重复标题\n\n第一段重复标题的内容。\n\n## 重复标题\n\n第二段重复标题的内容。\n\n#### 更深标题\n\nH4 不拆分小节。",
+    "sections": [
+      {
+        "anchor": "",
+        "heading": "",
+        "level": 0,
+        "ordinal": 0,
+        "text": "前言支持 加粗、下划线、斜体、inline code 与 安全链接。 危险链接：恶意) 和图片 示意图 以及 。",
+        "title_tokens": "搜索 索与 与渲 渲染 染测 测试",
+        "heading_tokens": "",
+        "body_tokens": "前言 言支 支持 加粗 下划 划线 斜体 inline code 与 安全 全链 链接 危险 险链 链接 恶意 和图 图片 示意 意图 以及"
+      },
+      {
+        "anchor": "中文搜索",
+        "heading": "中文搜索",
+        "level": 2,
+        "ordinal": 1,
+        "text": "搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。 def hello(): print(\"<b>not html</b>\")",
+        "title_tokens": "搜索 索与 与渲 渲染 染测 测试",
+        "heading_tokens": "中文 文搜 搜索",
+        "body_tokens": "搜索 索中 中文 文时 时使 使用 用二 二元 元组 组分 分词 搜索 single 与 searchtest 都能 能找 找到 到本 本文 def hello print b not html b"
+      },
+      {
+        "anchor": "表格与列表",
+        "heading": "表格与列表",
+        "level": 3,
+        "ordinal": 2,
+        "text": "名称 说明 中文 搜索 single code 第一项 第二项 加粗 有序一 有序二 引用段落 第二行 斜体 ---",
+        "title_tokens": "搜索 索与 与渲 渲染 染测 测试",
+        "heading_tokens": "表格 格与 与列 列表",
+        "body_tokens": "名称 说明 中文 搜索 single code 第一 一项 第二 二项 加粗 有序 序一 有序 序二 引用 用段 段落 第二 二行 斜体"
+      },
+      {
+        "anchor": "重复标题",
+        "heading": "重复标题",
+        "level": 2,
+        "ordinal": 3,
+        "text": "第一段重复标题的内容。",
+        "title_tokens": "搜索 索与 与渲 渲染 染测 测试",
+        "heading_tokens": "重复 复标 标题",
+        "body_tokens": "第一 一段 段重 重复 复标 标题 题的 的内 内容"
+      },
+      {
+        "anchor": "重复标题-1",
+        "heading": "重复标题",
+        "level": 2,
+        "ordinal": 4,
+        "text": "第二段重复标题的内容。 更深标题 H4 不拆分小节。",
+        "title_tokens": "搜索 索与 与渲 渲染 染测 测试",
+        "heading_tokens": "重复 复标 标题",
+        "body_tokens": "第二 二段 段重 重复 复标 标题 题的 的内 内容 更深 深标 标题 h4 不拆 拆分 分小 小节"
+      }
+    ]
+  },
+  "slugify": [
+    "中文-标题",
+    "hello-world",
+    "s-4"
+  ],
+  "highlights": {
+    "text": "前言支持加粗与内联代码，还有 SearchTest search 以及中文搜索和重复词语。",
+    "tokens": [
+      "搜索",
+      "search",
+      "searchtest",
+      "中文"
+    ],
+    "result": "前言支持加粗与内联代码，还有 <mark>SearchTest</mark> <mark>search</mark> 以及<mark>中文搜索</mark>和重复词语。",
+    "none": "前言支持加粗与内联代码，还有 SearchTest search 以及中文搜索和重复词语。",
+    "long": "…试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 测试 <mark>目标词</mark>"
+  },
+  "searches": {
+    "中文搜索|8|0": {
+      "query": "中文搜索",
+      "mode": "or",
+      "tokens": [
+        "中文",
+        "文搜",
+        "搜索"
+      ],
+      "total": 2,
+      "offset": 0,
+      "limit": 8,
+      "hasMore": false,
+      "results": [
+        {
+          "path": "guide.md",
+          "title": "入门指南",
+          "heading": "使用",
+          "anchor": "使用",
+          "category": "入门",
+          "description": "快速开始",
+          "updated": "2026-12-19",
+          "snippet": "打开页面并输入<mark>中文</mark>关键词进行<mark>搜索</mark>。",
+          "score": -0.0,
+          "subresults": []
+        },
+        {
+          "path": "dev.md",
+          "title": "开发者参考",
+          "heading": "搜索排序",
+          "anchor": "搜索排序",
+          "category": "开发者",
+          "description": "索引实现",
+          "updated": "2026-12-18",
+          "snippet": "BM25 权重包含标题、小节标题与正文。SearchTest ranking.",
+          "score": -0.0,
+          "subresults": [
+            {
+              "heading": "分词",
+              "anchor": "分词",
+              "snippet": "<mark>中文</mark>二元组与英文单词写入 FTS5。"
+            }
+          ]
+        }
+      ]
+    },
+    "搜索|8|0": {
+      "query": "搜索",
+      "mode": "and",
+      "tokens": [
+        "搜索"
+      ],
+      "total": 2,
+      "offset": 0,
+      "limit": 8,
+      "hasMore": false,
+      "results": [
+        {
+          "path": "dev.md",
+          "title": "开发者参考",
+          "heading": "搜索排序",
+          "anchor": "搜索排序",
+          "category": "开发者",
+          "description": "索引实现",
+          "updated": "2026-12-18",
+          "snippet": "BM25 权重包含标题、小节标题与正文。SearchTest ranking.",
+          "score": -0.0,
+          "subresults": []
+        },
+        {
+          "path": "guide.md",
+          "title": "入门指南",
+          "heading": "使用",
+          "anchor": "使用",
+          "category": "入门",
+          "description": "快速开始",
+          "updated": "2026-12-19",
+          "snippet": "打开页面并输入中文关键词进行<mark>搜索</mark>。",
+          "score": -0.0,
+          "subresults": []
+        }
+      ]
+    },
+    "SearchTest|8|0": {
+      "query": "SearchTest",
+      "mode": "and",
+      "tokens": [
+        "searchtest"
+      ],
+      "total": 2,
+      "offset": 0,
+      "limit": 8,
+      "hasMore": false,
+      "results": [
+        {
+          "path": "guide.md",
+          "title": "入门指南",
+          "heading": "安装",
+          "anchor": "安装",
+          "category": "入门",
+          "description": "快速开始",
+          "updated": "2026-12-19",
+          "snippet": "运行本地服务并索引文档内容。<mark>SearchTest</mark> search test.",
+          "score": -0.0,
+          "subresults": []
+        },
+        {
+          "path": "dev.md",
+          "title": "开发者参考",
+          "heading": "搜索排序",
+          "anchor": "搜索排序",
+          "category": "开发者",
+          "description": "索引实现",
+          "updated": "2026-12-18",
+          "snippet": "BM25 权重包含标题、小节标题与正文。<mark>SearchTest</mark> ranking.",
+          "score": -0.0,
+          "subresults": []
+        }
+      ]
+    },
+    "search guide|8|0": {
+      "query": "search guide",
+      "mode": "or",
+      "tokens": [
+        "search",
+        "guide"
+      ],
+      "total": 1,
+      "offset": 0,
+      "limit": 8,
+      "hasMore": false,
+      "results": [
+        {
+          "path": "guide.md",
+          "title": "入门指南",
+          "heading": "安装",
+          "anchor": "安装",
+          "category": "入门",
+          "description": "快速开始",
+          "updated": "2026-12-19",
+          "snippet": "运行本地服务并索引文档内容。SearchTest <mark>search</mark> test.",
+          "score": -0.8473,
+          "subresults": []
+        }
+      ]
+    },
+    "single|8|0": {
+      "query": "single",
+      "mode": "and",
+      "tokens": [
+        "single"
+      ],
+      "total": 0,
+      "offset": 0,
+      "limit": 8,
+      "hasMore": false,
+      "results": []
+    },
+    "不存在的词汇|8|0": {
+      "query": "不存在的词汇",
+      "mode": "or",
+      "tokens": [
+        "不存",
+        "存在",
+        "在的",
+        "的词",
+        "词汇"
+      ],
+      "total": 0,
+      "offset": 0,
+      "limit": 8,
+      "hasMore": false,
+      "results": []
+    },
+    "中|8|0": {
+      "query": "中",
+      "mode": "and",
+      "tokens": [
+        "中"
+      ],
+      "total": 2,
+      "offset": 0,
+      "limit": 8,
+      "hasMore": false,
+      "results": [
+        {
+          "path": "dev.md",
+          "title": "开发者参考",
+          "heading": "分词",
+          "anchor": "分词",
+          "category": "开发者",
+          "description": "索引实现",
+          "updated": "2026-12-18",
+          "snippet": "<mark>中</mark>文二元组与英文单词写入 FTS5。",
+          "score": -0.0,
+          "subresults": []
+        },
+        {
+          "path": "guide.md",
+          "title": "入门指南",
+          "heading": "使用",
+          "anchor": "使用",
+          "category": "入门",
+          "description": "快速开始",
+          "updated": "2026-12-19",
+          "snippet": "打开页面并输入<mark>中</mark>文关键词进行搜索。",
+          "score": -0.0,
+          "subresults": []
+        }
+      ]
+    },
+    "|8|0": {
+      "query": "",
+      "total": 0,
+      "results": [],
+      "hint": ""
+    },
+    "索引 BM25|1|0": {
+      "query": "索引 BM25",
+      "mode": "or",
+      "tokens": [
+        "索引",
+        "bm25"
+      ],
+      "total": 2,
+      "offset": 0,
+      "limit": 1,
+      "hasMore": true,
+      "results": [
+        {
+          "path": "guide.md",
+          "title": "入门指南",
+          "heading": "安装",
+          "anchor": "安装",
+          "category": "入门",
+          "description": "快速开始",
+          "updated": "2026-12-19",
+          "snippet": "运行本地服务并<mark>索引</mark>文档内容。SearchTest search test.",
+          "score": -0.8473,
+          "subresults": []
+        }
+      ]
+    }
+  },
+  "docs": [
+    {
+      "path": "guide.md",
+      "title": "入门指南",
+      "description": "快速开始",
+      "category": "入门",
+      "updated": "2026-12-19"
+    },
+    {
+      "path": "dev.md",
+      "title": "开发者参考",
+      "description": "索引实现",
+      "category": "开发者",
+      "updated": "2026-12-18"
+    }
+  ],
+  "doc": {
+    "path": "dev.md",
+    "title": "开发者参考",
+    "description": "索引实现",
+    "category": "开发者",
+    "updated": "2026-12-18",
+    "html": "<h1 id=\"sec-开发者参考\">开发者参考</h1>\n<h2 id=\"sec-分词\">分词</h2>\n<p>中文二元组与英文单词写入 FTS5。</p>\n<h2 id=\"sec-搜索排序\">搜索排序</h2>\n<p>BM25 权重包含标题、小节标题与正文。SearchTest ranking.</p>",
+    "toc": [
+      {
+        "anchor": "分词",
+        "heading": "分词",
+        "level": 2
+      },
+      {
+        "anchor": "搜索排序",
+        "heading": "搜索排序",
+        "level": 2
+      }
+    ]
+  },
+  "status": {
+    "docs": 2,
+    "sections": 4,
+    "meta_keys": [
+      "content_version",
+      "index_origin",
+      "indexed_at",
+      "tokenizer"
+    ]
+  }
+}
