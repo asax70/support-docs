@@ -258,8 +258,12 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=10)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.executescript(SCHEMA)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.executescript(SCHEMA)
+    except Exception:
+        conn.close()
+        raise
     return conn
 
 
@@ -357,9 +361,10 @@ def index_content(
         conn.execute("INSERT INTO meta(key,value) VALUES('indexed_at',datetime('now'))")
     conn.commit()
     total = conn.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
+    sections = conn.execute("SELECT COUNT(*) FROM sections").fetchone()[0]
     return {
         "added": added, "updated": updated, "removed": removed,
-        "docs": total, "ms": round((time.perf_counter() - started) * 1000, 1),
+        "docs": total, "sections": sections, "ms": round((time.perf_counter() - started) * 1000, 1),
     }
 
 

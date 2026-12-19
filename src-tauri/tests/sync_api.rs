@@ -227,6 +227,101 @@ fn api_flow_update_create_search_reindex() {
 }
 
 #[test]
+fn api_edit_delete_library_and_recover_corrupt_index() {
+    let td = temp_dir("manage");
+    copy_dir(&project_root().join("dist"), &td.join("dist"));
+    let state = AppState::new(td.clone());
+    api::startup(&state);
+
+    let created = api::handle(
+        &state,
+        "POST",
+        "/api/libraries",
+        Some(json!({"id": "t1", "name": "测试库", "description": "desc", "manifest": ""})),
+    );
+    assert_ok(&created);
+    assert_eq!(created["library"]["manifestSpec"], "");
+
+    let updated = api::handle(
+        &state,
+        "POST",
+        "/api/libraries/update?library=t1",
+        Some(json!({"name": "改名后的库", "description": "新描述", "manifest": "https://example.com/docs/manifest.json"})),
+    );
+    assert_ok(&updated);
+    assert_eq!(updated["library"]["name"], "改名后的库");
+    assert_eq!(updated["library"]["description"], "新描述");
+    assert_eq!(updated["library"]["manifestSpec"], "https://example.com/docs/manifest.json");
+    assert_eq!(updated["library"]["manifestConfigured"], true);
+
+    let reg: Value = serde_json::from_str(&fs::read_to_string(td.join("libraries.json")).unwrap()).unwrap();
+    let entry = reg["libraries"].as_array().unwrap().iter().find(|l| l["id"] == "t1").unwrap();
+    assert_eq!(entry["name"], "改名后的库");
+    assert_eq!(entry["manifest"], "https://example.com/docs/manifest.json");
+
+    // Empty relative manifest clears the update source; unsafe paths are rejected.
+    let cleared = api::handle(
+        &state,
+        "POST",
+        "/api/libraries/update?library=t1",
+        Some(json!({"name": "改名后的库", "description": "", "manifest": ""})),
+    );
+    assert_ok(&cleared);
+    assert_eq!(cleared["library"]["manifestConfigured"], false);
+    let bad_manifest = api::handle(
+        &state,
+        "POST",
+        "/api/libraries/update?library=t1",
+        Some(json!({"name": "改名后的库", "manifest": "../evil.json"})),
+    );
+    assert_eq!(bad_manifest["ok"], false);
+    let empty_name = api::handle(
+        &state,
+        "POST",
+        "/api/libraries/update?library=t1",
+        Some(json!({"name": "  ", "manifest": ""})),
+    );
+    assert_eq!(empty_name["ok"], false);
+
+    // A corrupt index is reported per-library and does not break GET /api/libraries.
+    let t1_db = td.join("libraries").join("t1").join("docs.db");
+    fs::write(&t1_db, b"this is not a sqlite database").unwrap();
+    let libs = api::handle(&state, "GET", "/api/libraries", None);
+    assert_ok(&libs);
+    assert_eq!(libs["libraries"].as_array().unwrap().len(), 2);
+    let t1_summary = libs["libraries"].as_array().unwrap().iter().find(|l| l["id"] == "t1").unwrap();
+    assert!(t1_summary["indexError"].as_str().is_some(), "summary: {t1_summary}");
+    assert_eq!(t1_summary["docs"], 0);
+
+    // Rebuild heals the damaged index file.
+    let healed = api::handle(&state, "POST", "/api/reindex?library=t1", None);
+    assert_ok(&healed);
+    assert_eq!(healed["index"]["docs"], 0);
+    let libs = api::handle(&state, "GET", "/api/libraries", None);
+    let t1_summary = libs["libraries"].as_array().unwrap().iter().find(|l| l["id"] == "t1").unwrap();
+    assert!(t1_summary.get("indexError").is_none(), "summary: {t1_summary}");
+
+    // Existing libraries can be deleted together with their data directory.
+    let removed = api::handle(&state, "POST", "/api/libraries/delete?library=t1", Some(json!({"library": "t1"})));
+    assert_ok(&removed);
+    assert_eq!(removed["library"], "t1");
+    assert!(!td.join("libraries").join("t1").exists());
+    let remaining = api::handle(&state, "GET", "/api/libraries", None);
+    assert_eq!(remaining["libraries"].as_array().unwrap().len(), 1);
+    assert_eq!(remaining["libraries"][0]["id"], "local-docs");
+
+    // The last remaining library cannot be deleted.
+    let last = api::handle(&state, "POST", "/api/libraries/delete?library=local-docs", None);
+    assert_eq!(last["ok"], false);
+    assert!(last["error"].as_str().unwrap().contains("至少保留一个数据库"));
+    assert!(td.join("libraries").join("local-docs").exists());
+    let again = api::handle(&state, "POST", "/api/libraries/delete?library=t1", None);
+    assert_eq!(again["ok"], false);
+
+    let _ = fs::remove_dir_all(&td);
+}
+
+#[test]
 fn android_first_run_seed_provides_default_library() {
     let td = temp_dir("seed");
     api::seed_default_library(&td);

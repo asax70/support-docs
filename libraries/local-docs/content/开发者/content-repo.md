@@ -24,7 +24,7 @@ local-docs/
   libraries.json
 ```
 
-客户端侧每个数据库的索引文件位于 `libraries/<library-id>/docs.db`，由客户端本地生成，不需要提交到仓库。`libraries.json` 注册数据库 ID、名称、描述和 manifest 来源。Windows 桌面端与 Android APK 共用 Tauri 2 + Rust 核心（`src-tauri/`）和 `web/` 前端，并实现与 Python 服务端相同的数据库表结构、CJK 二元组分词（`cjk-bigram-v1`）与 bm25 权重，因此任意一端生成的预构建 `docs.db` 都可以被其他端直接校验和使用。
+客户端侧每个数据库的索引文件位于 `libraries/<library-id>/docs.db`，由客户端本地生成，不需要提交到仓库。`libraries.json` 注册数据库 ID、名称、描述和 manifest 来源，客户端可以通过界面新建、修改或删除这些注册条目（对应 `/api/libraries`、`/api/libraries/update`、`/api/libraries/delete`）。Windows 桌面端与 Android APK 共用 Tauri 2 + Rust 核心（`src-tauri/`）和 `web/` 前端，并实现与 Python 服务端相同的数据库表结构、CJK 二元组分词（`cjk-bigram-v1`）与 bm25 权重，因此任意一端生成的预构建 `docs.db` 都可以被其他端直接校验和使用。
 
 Android 工程位于 `src-tauri/gen/android/`，由 `tauri android init` 生成，包名为 `com.supportdocs.desktop`，最低支持 Android 7.0（API 24）。移动端数据目录通过 Tauri 的 `app_local_data_dir()` 定位到应用私有目录；首次启动会把打包进二进制的 `dist/manifest.json`、`dist/docs-bundle.zip` 和 `dist/docs.db` 写入私有目录，解包示例库并安装预构建索引。Android 目标使用 rustls 访问 HTTPS 更新源，不依赖系统 OpenSSL。使用项目根目录的 `package_android.ps1` 可一键交叉编译 arm64-v8a Release 库、组装 Gradle APK 并签名，产物输出到 `release/`。
 
@@ -32,7 +32,7 @@ Android 工程位于 `src-tauri/gen/android/`，由 `tauri android init` 生成�
 
 ## 打包发布
 
-仓库内置的 GitHub Actions 工作流会在推送到 `main` 或打 `v*` 标签时运行：
+仓库内置的 GitHub Actions 工作流会在推送到 `main` 或手动运行 `workflow_dispatch` 时运行：
 
 ```bash
 python pack.py --content libraries/<library-id>/content --out dist
@@ -57,6 +57,6 @@ https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
 
 ## 版本号规则
 
-`contentVersion` 建议使用日期加序号，例如 `2026.12.19-1`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。
+`contentVersion` 建议使用日期加序号或内容标识，例如 `2026.12.20-support-docs-7`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。
 
 如果 manifest 结构发生不兼容变化，要提升 `schemaVersion`。旧客户端遇到不认识的 `schemaVersion` 会拒绝更新并提示升级应用。

@@ -124,6 +124,8 @@ pub struct Library {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// Manifest spec exactly as stored in libraries.json (URL or relative path).
+    pub manifest_raw: String,
     pub manifest: Option<String>,
     #[allow(dead_code)]
     pub dir: PathBuf,
@@ -212,13 +214,19 @@ pub fn load_libraries(state: &AppState) -> Result<Vec<Library>> {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        let manifest_raw = obj.get("manifest").and_then(|v| v.as_str()).unwrap_or("");
-        let manifest = resolve_manifest(&state.data_root, manifest_raw);
+        let manifest_raw = obj
+            .get("manifest")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let manifest = resolve_manifest(&state.data_root, &manifest_raw);
         let lib_dir = state.libraries_dir().join(&lib_id);
         libraries.push(Library {
             id: lib_id,
             name,
             description,
+            manifest_raw,
             manifest,
             dir: lib_dir.clone(),
             content: lib_dir.join("content"),
@@ -258,16 +266,32 @@ fn write_registry_entries(state: &AppState, entries: &[Value]) -> Result<()> {
         std::process::id()
     ));
     fs::write(&tmp, payload.as_bytes())?;
-    if reg.exists() {
-        let _ = fs::remove_file(&reg);
-    }
+    // std::fs::rename replaces an existing file atomically (MoveFileExW on Windows, rename on Unix).
     fs::rename(&tmp, &reg)?;
     Ok(())
 }
 
+/// Open the index; if the SQLite file is damaged (or has an incompatible schema),
+/// recreate it from Markdown content since the index is fully derived data.
+fn connect_index_recover(db: &Path) -> Result<rusqlite::Connection> {
+    match connect(db) {
+        Ok(conn) => Ok(conn),
+        Err(first) => {
+            for path in [
+                db.to_path_buf(),
+                PathBuf::from(format!("{}-wal", db.display())),
+                PathBuf::from(format!("{}-shm", db.display())),
+            ] {
+                let _ = fs::remove_file(path);
+            }
+            connect(db).with_context(|| format!("无法重建索引（原索引可能已损坏：{first}）"))
+        }
+    }
+}
+
 fn reindex_library_inner(lib: &Library) -> Result<Value> {
     let version = sync::current_version(&lib.content).unwrap_or_default();
-    let mut conn = connect(&lib.db)?;
+    let mut conn = connect_index_recover(&lib.db)?;
     let info = index::index_content(&mut conn, &lib.content, Some(&version), Some("local"))?;
     let origin: Option<String> = conn
         .query_row("SELECT value FROM meta WHERE key='index_origin'", [], |r| r.get(0))
@@ -297,35 +321,47 @@ fn reindex_library(state: &AppState, lib: &Library) -> Result<Value> {
 fn library_summary(state: &AppState, lib: &Library) -> Result<Value> {
     let lock = state.lock_for(&lib.id);
     let _guard = lock.lock().unwrap();
-    let conn = connect(&lib.db)?;
-    let st = index::status(&conn)?;
+    // One unreadable or corrupt index must not make the whole database list unusable.
+    let (docs, sections, tokenizer, indexed_at, origin, index_version, index_error) =
+        match connect(&lib.db).and_then(|conn| index::status(&conn)) {
+            Ok(st) => (
+                json!(st.docs),
+                json!(st.sections),
+                st.meta.get("tokenizer").map(|s| json!(s)).unwrap_or(Value::Null),
+                st.meta.get("indexed_at").map(|s| json!(s)).unwrap_or(Value::Null),
+                st.meta.get("index_origin").map(|s| json!(s)).unwrap_or(Value::Null),
+                st.meta.get("content_version").map(|s| json!(s)).unwrap_or(Value::Null),
+                None,
+            ),
+            Err(e) => (
+                json!(0),
+                json!(0),
+                Value::Null,
+                Value::Null,
+                Value::Null,
+                Value::Null,
+                Some(e.to_string()),
+            ),
+        };
     let mut out = Map::new();
     out.insert("id".into(), json!(lib.id));
     out.insert("name".into(), json!(lib.name));
     out.insert("description".into(), json!(lib.description));
-    out.insert("docs".into(), json!(st.docs));
-    out.insert("sections".into(), json!(st.sections));
-    out.insert(
-        "tokenizer".into(),
-        st.meta.get("tokenizer").map(|s| json!(s)).unwrap_or(Value::Null),
-    );
-    out.insert(
-        "indexedAt".into(),
-        st.meta.get("indexed_at").map(|s| json!(s)).unwrap_or(Value::Null),
-    );
-    out.insert(
-        "indexOrigin".into(),
-        st.meta.get("index_origin").map(|s| json!(s)).unwrap_or(Value::Null),
-    );
-    out.insert(
-        "indexContentVersion".into(),
-        st.meta.get("content_version").map(|s| json!(s)).unwrap_or(Value::Null),
-    );
+    out.insert("docs".into(), docs);
+    out.insert("sections".into(), sections);
+    out.insert("tokenizer".into(), tokenizer);
+    out.insert("indexedAt".into(), indexed_at);
+    out.insert("indexOrigin".into(), origin);
+    out.insert("indexContentVersion".into(), index_version);
     out.insert(
         "contentVersion".into(),
         sync::current_version(&lib.content).map(|v| json!(v)).unwrap_or(Value::Null),
     );
+    out.insert("manifestSpec".into(), json!(lib.manifest_raw));
     out.insert("manifestConfigured".into(), json!(lib.manifest.is_some()));
+    if let Some(err) = index_error {
+        out.insert("indexError".into(), json!(err));
+    }
     Ok(Value::Object(out))
 }
 
@@ -418,6 +454,7 @@ fn create_library(state: &AppState, payload: &Value) -> Result<Value> {
         id: lib_id.clone(),
         name: name.clone(),
         description: description.clone(),
+        manifest_raw: manifest_raw.clone(),
         manifest,
         dir: lib_dir.clone(),
         content: lib_dir.join("content"),
@@ -444,6 +481,115 @@ fn create_library(state: &AppState, payload: &Value) -> Result<Value> {
     }
     drop(_reg_guard);
     library_summary(state, &lib)
+}
+
+fn update_library(state: &AppState, qs: &HashMap<String, String>, payload: Option<&Value>) -> Result<Value> {
+    let lib = library_from_query(state, qs, payload)?;
+    let Some(obj) = payload.and_then(|v| v.as_object()) else {
+        bail!("请求体必须是 JSON 对象");
+    };
+    let name = obj.get("name").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+    if name.is_empty() {
+        bail!("显示名称不能为空");
+    }
+    if name.chars().count() > 80 {
+        bail!("显示名称不能超过 80 个字符");
+    }
+    let description = obj
+        .get("description")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if description.chars().count() > 300 {
+        bail!("描述不能超过 300 个字符");
+    }
+    let manifest_raw = obj
+        .get("manifest")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let manifest_raw = validate_manifest_input(&manifest_raw)?;
+
+    let _reg_guard = state.registry_lock.lock().unwrap();
+    let mut entries = read_registry_entries(state)?;
+    let mut found = false;
+    for entry in entries.iter_mut() {
+        let Some(map) = entry.as_object_mut() else { continue };
+        let is_target = map
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(|id| id == lib.id)
+            .unwrap_or(false);
+        if is_target {
+            map.insert("name".into(), json!(name));
+            map.insert("description".into(), json!(description));
+            map.insert("manifest".into(), json!(manifest_raw));
+            found = true;
+            break;
+        }
+    }
+    if !found {
+        bail!("未知数据库：{}", lib.id);
+    }
+    write_registry_entries(state, &entries)?;
+    let manifest = resolve_manifest(&state.data_root, &manifest_raw);
+    let updated = Library {
+        id: lib.id.clone(),
+        name,
+        description,
+        manifest_raw,
+        manifest,
+        dir: lib.dir,
+        content: lib.content,
+        db: lib.db,
+    };
+    drop(_reg_guard);
+    library_summary(state, &updated)
+}
+
+fn delete_library(state: &AppState, qs: &HashMap<String, String>, payload: Option<&Value>) -> Result<Value> {
+    let lib = library_from_query(state, qs, payload)?;
+    let _reg_guard = state.registry_lock.lock().unwrap();
+    let entries = read_registry_entries(state)?;
+    if entries.len() <= 1 {
+        bail!("至少保留一个数据库，无法删除最后一个数据库");
+    }
+    let total = entries.len();
+    let remaining: Vec<Value> = entries
+        .into_iter()
+        .filter(|e| e.get("id").and_then(|v| v.as_str()) != Some(lib.id.as_str()))
+        .collect();
+    if remaining.len() == total {
+        bail!("未知数据库：{}", lib.id);
+    }
+    // Same lock order as create_library: registry lock first, then per-library lock.
+    let lock = state.lock_for(&lib.id);
+    let _lib_guard = lock.lock().unwrap();
+    write_registry_entries(state, &remaining)?;
+    let mut cleanup_error: Option<String> = None;
+    if lib.dir.exists() {
+        let root = state.libraries_dir();
+        match (fs::canonicalize(&root), fs::canonicalize(&lib.dir)) {
+            (Ok(root_canon), Ok(dir_canon)) => {
+                if dir_canon == root_canon || !dir_canon.starts_with(&root_canon) {
+                    cleanup_error = Some("拒绝删除数据库目录之外的路径".to_string());
+                } else if let Err(e) = fs::remove_dir_all(&dir_canon) {
+                    cleanup_error = Some(e.to_string());
+                }
+            }
+            (_, Err(e)) => cleanup_error = Some(e.to_string()),
+            (Err(e), _) => cleanup_error = Some(e.to_string()),
+        }
+    }
+    drop(_lib_guard);
+    drop(_reg_guard);
+    let mut out = json!({"ok": true, "library": lib.id, "name": lib.name});
+    if let Some(err) = cleanup_error {
+        out["cleanupError"] = json!(err);
+    }
+    Ok(out)
 }
 
 fn library_from_query(state: &AppState, qs: &HashMap<String, String>, body: Option<&Value>) -> Result<Library> {
@@ -544,7 +690,7 @@ fn api_update(state: &AppState, qs: &HashMap<String, String>, body: Option<&Valu
     let lib = library_from_query(state, qs, body)?;
     let Some(manifest) = lib.manifest.clone() else {
         bail!(
-            "数据库「{}」未配置更新源：新建数据库时填写 manifest，或编辑 libraries.json 为该库设置 manifest 路径或 URL",
+            "数据库「{}」未配置更新源：请在左侧「管理数据库」中填写该库的 manifest 路径或 URL",
             lib.name
         );
     };
@@ -597,6 +743,11 @@ fn api_post(state: &AppState, path: &str, qs: &HashMap<String, String>, body: Op
             let summary = create_library(state, &payload)?;
             Ok(json!({"ok": true, "library": summary}))
         }
+        "/api/libraries/update" => {
+            let summary = update_library(state, qs, body)?;
+            Ok(json!({"ok": true, "library": summary}))
+        }
+        "/api/libraries/delete" => delete_library(state, qs, body),
         "/api/update" => api_update(state, qs, body),
         "/api/reindex" => {
             let lib = library_from_query(state, qs, body)?;

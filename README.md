@@ -45,7 +45,7 @@ python main.py
 # 浏览器打开 http://127.0.0.1:8765
 ```
 
-启动时会读取 `libraries.json` 中的数据库列表，对每个库分别扫描 `libraries/<id>/content/` 下的 Markdown 并增量写入 `libraries/<id>/docs.db`（桌面端启动流程相同）。侧栏左上角可切换数据库，顶栏“检查更新”可单独选择某个数据库更新。按 `Ctrl+K`（或 `/`）打开搜索。
+启动时会读取 `libraries.json` 中的数据库列表，对每个库分别扫描 `libraries/<id>/content/` 下的 Markdown 并增量写入 `libraries/<id>/docs.db`（桌面端启动流程相同）。侧栏左上角可切换数据库，旁边的 `+` 新建数据库、`⚙` 打开“管理数据库”（编辑名称/描述/更新源、检查更新、重建索引、删除数据库）；顶栏“检查更新”可单独选择某个数据库更新。按 `Ctrl+K`（或 `/`）打开搜索。
 
 ## 功能
 
@@ -54,6 +54,7 @@ python main.py
 - **文档 + 小节两级结果**：命中按文档分组，主摘要 + 最多 3 条小节子结果，带 `<mark>` 高亮
 - **文档阅读页**：安全的轻量 Markdown 渲染（标题、段落、列表、代码块、引用、表格）
 - **下载/更新（按数据库）**：每个数据库在 `libraries.json` 里配置一个 manifest；点“检查更新”后选择具体数据库，读取它的 manifest 对比版本并校验本地文件哈希 → 必要时下载 bundle → SHA-256 校验（整包 + 逐文件 + 文件数）→ 解压到临时目录 → 原子替换该库的 `content/`；如果 manifest 带 `index` 字段，还会下载并校验预构建 `docs.db`（SQLite 完整性、分词器、版本、文档列表与数量），校验失败自动回退本地重建 → 只更新该库索引；失败保留旧版本
+- **数据库管理**：侧栏数据库选择框旁的 `⚙` 打开“管理数据库”弹窗，可查看各库文档数/内容版本/索引来源/更新源状态，修改已有数据库的名称、描述和更新源 manifest，单独检查更新、重建本地索引，或删除数据库（二次确认，并同时清理 `libraries/<id>/`；至少保留一个数据库）。单个库的索引损坏不会影响数据库列表加载，重建索引时会自动重建损坏的 `docs.db`
 
 ## 数据库注册表（libraries.json）
 
@@ -73,6 +74,7 @@ python main.py
 - 一个 GitHub 项目对应一个数据库：`id` 决定目录 `libraries/<id>/`，该库的全部文档放在 `libraries/<id>/content/` 这一个目录下。
 - `manifest` 可写相对项目根目录的路径（如 `dist/manifest.json`），也可以直接写 GitHub Release 的 https 地址；留空表示该库暂不配置更新源。
 - 在界面侧栏“数据库”下拉框右侧点击 `+` 即可新建数据库：填写 ID、名称、描述和可选的 manifest，服务会自动创建 `libraries/<id>/content/` 与空索引 `docs.db`，写入 `libraries.json` 并切换过去。
+- 点击 `+` 旁边的 `⚙` 可管理已有数据库：修改名称、描述或更新源 manifest，检查更新，重建本地索引，或删除数据库（同时删除 `libraries/<id>/` 目录；最后一个数据库不允许删除）。
 - 也可以手动新增：在 `libraries/<新 id>/content/` 放入文档，再往 `libraries.json` 的 `libraries` 数组加一项，重启服务即可。
 
 ## 目录结构
@@ -97,7 +99,7 @@ local-docs/
   package_desktop.ps1 # 构建 Windows 解压即用便携 zip，输出到 release/
   package_android.ps1 # 构建并签名 Android arm64-v8a APK，输出到 release/
   release/            # 便携版打包产物（git 忽略）
-  dist/               # pack.py 输出（git 忽略）
+  dist/               # pack.py 输出的示例库打包产物（已提交到仓库，供 Rust include_bytes! 内嵌首启种子）
   .github/workflows/publish-content.yml  # 放到内容仓库后自动发布 Release
 ```
 
@@ -107,14 +109,16 @@ local-docs/
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/libraries` | 列出所有数据库及其文档数、内容版本、是否配置更新源 |
+| GET | `/api/libraries` | 列出所有数据库及其文档数、内容版本、`manifestSpec`、是否配置更新源；单个库索引损坏时该库会带 `indexError`，不影响整个列表 |
 | POST | `/api/libraries` | 新建数据库（body：`{id, name, description, manifest}`），创建目录和空索引并写入注册表 |
+| POST | `/api/libraries/update?library=<id>` | 修改已有数据库（body：`{name, description, manifest}`），不改数据库 ID 和文档目录 |
+| POST | `/api/libraries/delete?library=<id>` | 删除数据库：从注册表移除并删除 `libraries/<id>/`；至少保留一个数据库 |
 | GET | `/api/search?q=&limit=10&offset=0&library=<id>` | 在指定数据库（缺省第一个库）中搜索，返回按文档分组的结果 |
 | GET | `/api/docs?library=<id>` | 指定数据库的文档列表 |
 | GET | `/api/doc?path=...&library=<id>` | 单个文档渲染后的 HTML 与目录 |
 | GET | `/api/status?library=<id>` | 索引统计、内容版本、是否配置更新源 |
 | POST | `/api/update?library=<id>` | 只按该库配置的 manifest 检查并更新该库内容 |
-| POST | `/api/reindex?library=<id>` | 只重建指定数据库的本地索引 |
+| POST | `/api/reindex?library=<id>` | 只重建指定数据库的本地索引；`docs.db` 损坏时会先删除损坏文件再重建 |
 
 ## 测试下载/更新流程
 
@@ -221,7 +225,7 @@ python import_docs.py --dry-run               # 只抓取转换、不写文件
 ```powershell
 # Rust 核心黄金对比测试 + 同步/API/Android 首启种子测试（包含 Python 生成的预构建 docs.db 兼容性）
 cd src-tauri
-cargo test
+cargo test --features custom-protocol
 ```
 
 `package_android.ps1` 会在构建后自动调用 `apksigner verify` 并输出 APK 的 SHA-256；如需手工检查 APK 清单与原生库：

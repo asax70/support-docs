@@ -33,6 +33,21 @@
   const newLibrarySubmit = document.getElementById('new-library-submit');
   const newLibraryClose = document.getElementById('new-library-close');
   const newLibraryCancel = document.getElementById('new-library-cancel');
+  const manageLibraryBtn = document.getElementById('manage-libraries-btn');
+  const manageLibraryDialog = document.getElementById('manage-library-dialog');
+  const manageLibrarySelect = document.getElementById('manage-library-select');
+  const manageLibraryStats = document.getElementById('manage-library-stats');
+  const manageLibraryForm = document.getElementById('manage-library-form');
+  const manageLibraryId = document.getElementById('manage-library-id');
+  const manageLibraryName = document.getElementById('manage-library-name');
+  const manageLibraryDescription = document.getElementById('manage-library-description');
+  const manageLibraryManifest = document.getElementById('manage-library-manifest');
+  const manageLibraryError = document.getElementById('manage-library-error');
+  const manageLibrarySave = document.getElementById('manage-library-save');
+  const manageLibraryReindex = document.getElementById('manage-library-reindex');
+  const manageLibraryUpdate = document.getElementById('manage-library-update');
+  const manageLibraryDelete = document.getElementById('manage-library-delete');
+  const manageLibraryClose = document.getElementById('manage-library-close');
   const themeBtn = document.getElementById('theme-btn');
   const themeMenu = document.getElementById('theme-menu');
   const rightSidebar = document.getElementById('right-sidebar');
@@ -336,7 +351,7 @@
         renderUpdateMenu();
         if (location.hash && location.hash !== '#/') location.hash = '#/';
         else renderHome();
-        toast(`已创建数据库「${created.name}」，文件放到 libraries/${created.id}/content/ 即可被索引`, 'ok');
+        toast(`已创建数据库「${created.name}」，可在数据库旁的 ⚙ 中管理它`, 'ok');
       }
     } catch (err) {
       showNewLibraryError(err.message || '创建失败');
@@ -350,6 +365,310 @@
   if (newLibraryForm) newLibraryForm.addEventListener('submit', createLibrary);
   if (newLibraryClose) newLibraryClose.addEventListener('click', closeNewLibraryDialog);
   if (newLibraryCancel) newLibraryCancel.addEventListener('click', closeNewLibraryDialog);
+
+  /* ---------------- manage libraries ---------------- */
+  const MANAGE_BTN_TEXT = {
+    save: '保存修改',
+    reindex: '重建本地索引',
+    update: '检查更新',
+    remove: '删除数据库',
+  };
+  let manageAction = '';
+  let manageConfirmDelete = false;
+  let manageConfirmTimer = null;
+
+  function resetDeleteConfirm() {
+    manageConfirmDelete = false;
+    if (manageConfirmTimer) {
+      clearTimeout(manageConfirmTimer);
+      manageConfirmTimer = null;
+    }
+  }
+
+  function showManageError(message) {
+    if (!manageLibraryError) return;
+    if (message) {
+      manageLibraryError.textContent = message;
+      manageLibraryError.hidden = false;
+    } else {
+      manageLibraryError.textContent = '';
+      manageLibraryError.hidden = true;
+    }
+  }
+
+  function refreshManageButtons() {
+    if (!manageLibraryDelete) return;
+    const lib = state.libraries.find((l) => l.id === manageLibrarySelect.value) || null;
+    const busy = !!manageAction || !!state.updatingLibrary;
+    manageLibrarySelect.disabled = !!manageAction;
+    manageLibraryClose.disabled = !!manageAction;
+    manageLibrarySave.disabled = busy || !lib;
+    manageLibraryReindex.disabled = busy || !lib;
+    manageLibraryUpdate.disabled = busy || !lib || !lib.manifestConfigured;
+    manageLibraryDelete.disabled = busy || !lib || state.libraries.length <= 1;
+    manageLibrarySave.textContent = manageAction === 'save' ? '保存中…' : MANAGE_BTN_TEXT.save;
+    manageLibraryReindex.textContent = manageAction === 'reindex' ? '重建中…' : MANAGE_BTN_TEXT.reindex;
+    manageLibraryUpdate.textContent = manageAction === 'update' ? '检查中…' : MANAGE_BTN_TEXT.update;
+    manageLibraryDelete.textContent = manageAction === 'remove' ? '删除中…' : (manageConfirmDelete ? '确认删除（不可恢复）' : MANAGE_BTN_TEXT.remove);
+    manageLibraryDelete.classList.toggle('is-confirming', manageConfirmDelete && manageAction !== 'remove');
+    manageLibraryDelete.title = state.libraries.length <= 1 ? '至少保留一个数据库' : '删除前需要再次点击确认';
+    manageLibraryUpdate.title = lib && lib.manifestConfigured ? '从 manifest 更新源检查并下载最新文档' : '请先填写更新源 manifest 并保存';
+  }
+
+  function renderManageSelect(selectedId) {
+    manageLibrarySelect.innerHTML = state.libraries.map((l) =>
+      `<option value="${esc(l.id)}">${esc(l.name)}（${esc(l.id)}）</option>`
+    ).join('');
+    const exists = state.libraries.some((l) => l.id === selectedId);
+    manageLibrarySelect.value = exists ? selectedId : (state.libraries[0]?.id || '');
+  }
+
+  function appendManageStat(label, value, cls = '') {
+    const row = document.createElement('div');
+    row.className = 'manage-stat' + (cls ? ' ' + cls : '');
+    const key = document.createElement('span');
+    key.textContent = label;
+    const val = document.createElement('strong');
+    val.textContent = value;
+    row.append(key, val);
+    manageLibraryStats.appendChild(row);
+  }
+
+  function syncManageFields() {
+    const lib = state.libraries.find((l) => l.id === manageLibrarySelect.value) || null;
+    manageLibraryStats.innerHTML = '';
+    if (!lib) {
+      manageLibraryId.value = '';
+      manageLibraryName.value = '';
+      manageLibraryDescription.value = '';
+      manageLibraryManifest.value = '';
+      refreshManageButtons();
+      return;
+    }
+    manageLibraryId.value = lib.id;
+    manageLibraryName.value = lib.name || '';
+    manageLibraryDescription.value = lib.description || '';
+    manageLibraryManifest.value = lib.manifestSpec || '';
+    appendManageStat('文档', `${lib.docs} 篇 · ${lib.sections} 个小节`);
+    appendManageStat('内容版本', lib.contentVersion || '尚未下载');
+    const originLabel = lib.indexOrigin === 'prebuilt' ? '预构建索引' : (lib.indexOrigin === 'local' ? '本地索引' : '尚未建立');
+    appendManageStat('本地索引', lib.indexError ? '索引异常' : originLabel, lib.indexError ? 'is-error' : '');
+    appendManageStat('更新源', lib.manifestConfigured ? '已配置' : '未配置');
+    if (lib.indexError) appendManageStat('索引错误', lib.indexError, 'is-error');
+    showManageError('');
+    refreshManageButtons();
+  }
+
+  function openManageDialog() {
+    closeUpdateMenu();
+    if (!state.libraries.length) {
+      toast('还没有数据库，请先新建一个', 'err');
+      return;
+    }
+    resetDeleteConfirm();
+    renderManageSelect(state.library || state.libraries[0].id);
+    syncManageFields();
+    manageLibraryDialog.showModal();
+  }
+
+  function closeManageDialog() {
+    if (manageAction) return;
+    resetDeleteConfirm();
+    if (manageLibraryDialog.open) manageLibraryDialog.close();
+  }
+
+  async function saveManageLibrary(e) {
+    e.preventDefault();
+    if (manageAction || state.updatingLibrary) return;
+    const id = manageLibrarySelect.value;
+    const lib = state.libraries.find((l) => l.id === id);
+    if (!lib) return;
+    const name = manageLibraryName.value.trim();
+    const description = manageLibraryDescription.value.trim();
+    const manifest = manageLibraryManifest.value.trim();
+    if (!name) {
+      showManageError('显示名称不能为空');
+      manageLibraryName.focus();
+      return;
+    }
+    resetDeleteConfirm();
+    manageAction = 'save';
+    showManageError('');
+    refreshManageButtons();
+    try {
+      await api('/api/libraries/update?library=' + encodeURIComponent(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description, manifest }),
+      });
+      await loadLibraries();
+      const stillActive = id === state.library;
+      if (stillActive) {
+        if (location.hash.startsWith('#/doc/')) route();
+        else renderHome();
+      }
+      if (state.libraries.some((l) => l.id === id)) {
+        renderManageSelect(id);
+        syncManageFields();
+      }
+      toast(`数据库「${name}」的设置已保存`, 'ok');
+    } catch (err) {
+      showManageError(err.message || '保存失败');
+    } finally {
+      manageAction = '';
+      refreshManageButtons();
+    }
+  }
+
+  async function reindexManageLibrary() {
+    if (manageAction || state.updatingLibrary) return;
+    const id = manageLibrarySelect.value;
+    const lib = state.libraries.find((l) => l.id === id);
+    if (!lib) return;
+    resetDeleteConfirm();
+    manageAction = 'reindex';
+    showManageError('');
+    refreshManageButtons();
+    try {
+      const data = await api('/api/reindex?library=' + encodeURIComponent(id), { method: 'POST' });
+      await loadLibraries();
+      if (id === state.library) {
+        await Promise.all([loadStatus(), loadDocs()]);
+        if (location.hash.startsWith('#/doc/')) route();
+        else renderHome();
+      }
+      renderManageSelect(id);
+      syncManageFields();
+      const info = data.index || {};
+      toast(`已重建「${lib.name}」的本地索引：${info.docs ?? 0} 篇文档 / ${info.sections ?? 0} 个小节`, 'ok');
+    } catch (err) {
+      showManageError(err.message || '重建索引失败');
+    } finally {
+      manageAction = '';
+      refreshManageButtons();
+    }
+  }
+
+  async function updateManageLibrary() {
+    if (manageAction || state.updatingLibrary) return;
+    const id = manageLibrarySelect.value;
+    const lib = state.libraries.find((l) => l.id === id);
+    if (!lib) return;
+    if (!lib.manifestConfigured) {
+      showManageError('请先填写更新源 manifest 并保存');
+      return;
+    }
+    resetDeleteConfirm();
+    manageAction = 'update';
+    showManageError('');
+    refreshManageButtons();
+    try {
+      const data = await api('/api/update?library=' + encodeURIComponent(id), { method: 'POST' });
+      if (data.indexError) console.warn('[update] prebuilt index fallback:', data.indexError);
+      if (data.updated) {
+        const idxNote = data.index && data.index.source === 'prebuilt' ? '，已使用预构建索引' : '';
+        await loadLibraries();
+        if (id === state.library) {
+          await Promise.all([loadStatus(), loadDocs()]);
+          if (location.hash.startsWith('#/doc/')) route();
+          else renderHome();
+        }
+        renderManageSelect(id);
+        syncManageFields();
+        toast(`「${lib.name}」已更新到 ${data.contentVersion}，共 ${data.files ?? '?'} 个文件${idxNote}`, 'ok');
+      } else if (data.indexInstalled) {
+        await loadLibraries();
+        if (id === state.library) {
+          await Promise.all([loadStatus(), loadDocs()]);
+          if (location.hash.startsWith('#/doc/')) route();
+          else renderHome();
+        }
+        renderManageSelect(id);
+        syncManageFields();
+        toast(`「${lib.name}」内容已是最新，已安装预构建索引`, 'ok');
+      } else {
+        toast(`「${lib.name}」已是最新版本（${data.contentVersion || '未知版本'}）`, 'ok');
+      }
+    } catch (err) {
+      showManageError(err.message || '更新失败');
+    } finally {
+      manageAction = '';
+      refreshManageButtons();
+    }
+  }
+
+  async function deleteManageLibrary() {
+    if (manageAction || state.updatingLibrary) return;
+    const id = manageLibrarySelect.value;
+    const lib = state.libraries.find((l) => l.id === id);
+    if (!lib) return;
+    if (state.libraries.length <= 1) {
+      resetDeleteConfirm();
+      showManageError('至少保留一个数据库，无法删除最后一个数据库');
+      refreshManageButtons();
+      return;
+    }
+    if (!manageConfirmDelete) {
+      // Inline two-step confirmation works on desktop WebView2 and Android WebView
+      // without relying on native window.confirm dialogs.
+      manageConfirmDelete = true;
+      if (manageConfirmTimer) clearTimeout(manageConfirmTimer);
+      manageConfirmTimer = setTimeout(() => {
+        if (manageAction) return;
+        resetDeleteConfirm();
+        showManageError('');
+        refreshManageButtons();
+      }, 6000);
+      showManageError(`再次点击「确认删除（不可恢复）」将永久删除数据库「${lib.name}」以及本地的文档、索引与配置。`);
+      refreshManageButtons();
+      return;
+    }
+    resetDeleteConfirm();
+    manageAction = 'remove';
+    showManageError('');
+    refreshManageButtons();
+    const wasActive = id === state.library;
+    try {
+      const data = await api('/api/libraries/delete?library=' + encodeURIComponent(id), { method: 'POST' });
+      const cleanupError = data.cleanupError || '';
+      await loadLibraries();
+      if (wasActive) {
+        await Promise.all([loadStatus(), loadDocs()]);
+        if (location.hash.startsWith('#/doc/')) location.hash = '#/';
+        else renderHome();
+      }
+      if (!state.libraries.length) {
+        if (manageLibraryDialog.open) manageLibraryDialog.close();
+        toast(`已删除数据库「${lib.name}」`, 'ok');
+        return;
+      }
+      renderManageSelect(state.libraries.some((l) => l.id === state.library) ? state.library : state.libraries[0].id);
+      syncManageFields();
+      if (cleanupError) {
+        showManageError(`数据库已从列表移除，但清理本地目录失败：${cleanupError}`);
+        toast(`已删除「${lib.name}」，本地目录需要手动清理`, 'err');
+      } else {
+        toast(`已删除数据库「${lib.name}」`, 'ok');
+      }
+    } catch (err) {
+      showManageError(err.message || '删除失败');
+    } finally {
+      manageAction = '';
+      refreshManageButtons();
+    }
+  }
+
+  if (manageLibraryBtn) manageLibraryBtn.addEventListener('click', openManageDialog);
+  if (manageLibraryForm) manageLibraryForm.addEventListener('submit', saveManageLibrary);
+  if (manageLibraryReindex) manageLibraryReindex.addEventListener('click', reindexManageLibrary);
+  if (manageLibraryUpdate) manageLibraryUpdate.addEventListener('click', updateManageLibrary);
+  if (manageLibraryDelete) manageLibraryDelete.addEventListener('click', deleteManageLibrary);
+  if (manageLibraryClose) manageLibraryClose.addEventListener('click', closeManageDialog);
+  if (manageLibrarySelect) manageLibrarySelect.addEventListener('change', () => { resetDeleteConfirm(); showManageError(''); syncManageFields(); });
+  if (manageLibraryDialog) {
+    manageLibraryDialog.addEventListener('click', (e) => { if (e.target === manageLibraryDialog) closeManageDialog(); });
+    manageLibraryDialog.addEventListener('cancel', (e) => { if (manageAction) e.preventDefault(); });
+  }
 
   async function loadLibraries() {
     try {
@@ -365,6 +684,10 @@
     try { localStorage.setItem('localdocs-library', state.library); } catch (_) { /* ignore */ }
     renderLibrarySelect();
     renderUpdateMenu();
+    if (manageLibraryDialog && manageLibraryDialog.open && !manageAction) {
+      renderManageSelect(manageLibrarySelect.value);
+      syncManageFields();
+    }
   }
 
   function renderLibrarySelect() {
@@ -481,7 +804,8 @@
       const busy = state.updatingLibrary === l.id;
       const version = l.contentVersion || '未下载';
       const action = busy ? '检查中…' : (l.manifestConfigured ? '检查更新' : '未配置更新源');
-      return `<button class="update-item${busy ? ' busy' : ''}" type="button" role="menuitem" data-library="${esc(l.id)}"${busy ? ' disabled' : ''}>
+      const unavailable = !l.manifestConfigured && !busy;
+      return `<button class="update-item${busy ? ' busy' : ''}${unavailable ? ' unavailable' : ''}" type="button" role="menuitem" data-library="${esc(l.id)}"${busy || unavailable ? ' disabled' : ''}${unavailable ? ' title="点击数据库旁的 ⚙ 打开「管理数据库」配置更新源"' : ''}>
         <span class="update-item-main">
           <span class="update-item-name">${esc(l.name)}</span>
           <span class="update-item-meta">${esc(version)} · ${l.docs} 篇文档</span>
@@ -552,6 +876,11 @@
       if (requestedLibrary !== state.library) return;
       state.status = st;
       const lib = activeLibrary();
+      if (st.indexError) {
+        statusPill.textContent = '索引异常';
+        statusPill.title = `数据库：${lib ? lib.name : '未知'}；${st.indexError}。可在「管理数据库」中点击「重建本地索引」修复`;
+        return;
+      }
       const parts = [`已索引 ${st.docs} 篇`];
       if (st.contentVersion) parts.push(`内容版本 ${st.contentVersion}`);
       const originNote = st.indexOrigin === 'prebuilt' ? '预构建索引' : (st.indexOrigin === 'local' ? '本地索引' : '');
@@ -651,7 +980,7 @@
         <p>${esc((lib && lib.description) || '文档保存在本机，全文搜索在本地 SQLite FTS5 索引中完成，离线可用。')} 按 <kbd>Ctrl K</kbd> 随时搜索。</p>
       </header>`;
     if (!state.docs.length) {
-      html += `<div class="search-empty">这个数据库还没有文档。把 Markdown 文件放进 <code>libraries/${esc(state.library || '<id>')}/content/</code> 目录后重启服务，或点击“检查更新”下载该数据库的文档。</div>`;
+      html += `<div class="search-empty">这个数据库还没有文档。点击右上角「检查更新」下载文档，或把 Markdown 文件放进 <code>libraries/${esc(state.library || '<id>')}/content/</code> 后，点击数据库旁的 ⚙ 打开「管理数据库」→「重建本地索引」。</div>`;
     }
     for (const cat of cats) {
       if (cat === '未分类' && cats.length === 1) { /* still render normally */ }
@@ -748,7 +1077,9 @@
   }
 
   function renderSearchIdle() {
-    searchResults.innerHTML = `<div class="search-empty">输入关键词搜索 ${state.docs.length} 篇支持文档<small>支持中文与英文；多个词用空格分隔</small></div>`;
+    const lib = activeLibrary();
+    const scope = lib ? `「${esc(lib.name)}」的 ${state.docs.length} 篇文档` : `${state.docs.length} 篇文档`;
+    searchResults.innerHTML = `<div class="search-empty">输入关键词搜索 ${scope}<small>支持中文与英文；多个词用空格分隔</small></div>`;
     searchMeta.textContent = '';
     syncSearchClear();
   }
@@ -941,6 +1272,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (newLibraryDialog && newLibraryDialog.open) return;
+    if (manageLibraryDialog && manageLibraryDialog.open) return;
     const key = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && key === 'k') {
       e.preventDefault();

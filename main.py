@@ -100,6 +100,7 @@ def load_libraries() -> list[dict]:
             "id": lib_id,
             "name": str(item.get("name") or lib_id),
             "description": str(item.get("description") or ""),
+            "manifestSpec": str(item.get("manifest") or "").strip(),
             "manifest": _resolve_manifest(item.get("manifest")),
             "dir": lib_dir,
             "content": lib_dir / "content",
@@ -142,6 +143,19 @@ def _write_registry_entries(entries: list[dict]) -> None:
     tmp.replace(reg)
 
 
+def _normalize_manifest_input(raw) -> str:
+    spec = str(raw or "").strip()
+    if not spec:
+        return ""
+    if spec.startswith(("http://", "https://")):
+        return spec
+    normalized = spec.replace("\\", "/")
+    mp = Path(normalized)
+    if mp.is_absolute() or ".." in mp.parts or ":" in normalized.split("/")[0]:
+        raise ValueError("更新源 manifest 需填写 https 链接，或项目内的相对路径")
+    return mp.as_posix()
+
+
 def create_library(payload: dict) -> dict:
     """Register a new empty library and create its content directory + empty index."""
     if not isinstance(payload, dict):
@@ -158,16 +172,7 @@ def create_library(payload: dict) -> dict:
         raise ValueError("显示名称不能超过 80 个字符")
     if len(description) > 300:
         raise ValueError("描述不能超过 300 个字符")
-    if manifest_raw:
-        if manifest_raw.startswith(("http://", "https://")):
-            manifest = manifest_raw
-        else:
-            mp = Path(manifest_raw.replace("\\", "/"))
-            if mp.is_absolute() or ".." in mp.parts or ":" in manifest_raw.split("/")[0]:
-                raise ValueError("更新源 manifest 需填写 https 链接，或项目内的相对路径")
-            manifest = mp.as_posix()
-    else:
-        manifest = ""
+    manifest = _normalize_manifest_input(manifest_raw)
 
     with REGISTRY_LOCK:
         entries = _read_registry_entries()
@@ -185,6 +190,7 @@ def create_library(payload: dict) -> dict:
             "id": lib_id,
             "name": name,
             "description": description,
+            "manifestSpec": manifest,
             "manifest": _resolve_manifest(manifest),
             "dir": lib_dir,
             "content": lib_dir / "content",
@@ -200,6 +206,73 @@ def create_library(payload: dict) -> dict:
                 shutil.rmtree(lib_dir, ignore_errors=True)
             raise
         return library_summary(lib)
+
+
+def update_library(lib: dict, payload: dict) -> dict:
+    """Update an existing library's display name, description and manifest source."""
+    if not isinstance(payload, dict):
+        raise ValueError("请求体必须是 JSON 对象")
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise ValueError("显示名称不能为空")
+    if len(name) > 80:
+        raise ValueError("显示名称不能超过 80 个字符")
+    description = str(payload.get("description") or "").strip()
+    if len(description) > 300:
+        raise ValueError("描述不能超过 300 个字符")
+    manifest_raw = _normalize_manifest_input(payload.get("manifest"))
+
+    with REGISTRY_LOCK:
+        entries = _read_registry_entries()
+        found = False
+        for entry in entries:
+            if str(entry.get("id") or "") == lib["id"]:
+                entry["name"] = name
+                entry["description"] = description
+                entry["manifest"] = manifest_raw
+                found = True
+                break
+        if not found:
+            raise KeyError(lib["id"])
+        _write_registry_entries(entries)
+    updated = dict(lib)
+    updated.update({
+        "name": name,
+        "description": description,
+        "manifestSpec": manifest_raw,
+        "manifest": _resolve_manifest(manifest_raw),
+    })
+    return library_summary(updated)
+
+
+def delete_library(lib: dict) -> dict:
+    """Remove a library from libraries.json and delete its local data directory."""
+    with REGISTRY_LOCK:
+        entries = _read_registry_entries()
+        if len(entries) <= 1:
+            raise ValueError("至少保留一个数据库，无法删除最后一个数据库")
+        remaining = [e for e in entries if str(e.get("id") or "") != lib["id"]]
+        if len(remaining) == len(entries):
+            raise KeyError(lib["id"])
+        lock = _lock_for(lib["id"])
+        with lock:
+            _write_registry_entries(remaining)
+            cleanup_error = None
+            lib_dir = Path(lib["dir"])
+            if lib_dir.exists():
+                try:
+                    root = Path(CONFIG["libraries_dir"]).resolve()
+                    target = lib_dir.resolve()
+                    if target == root or root not in target.parents:
+                        cleanup_error = "拒绝删除数据库目录之外的路径"
+                    else:
+                        shutil.rmtree(target)
+                except OSError as e:
+                    cleanup_error = str(e)
+    out = {"ok": True, "library": lib["id"], "name": lib["name"]}
+    if cleanup_error is not None:
+        out["cleanupError"] = cleanup_error
+    return out
 
 
 def get_library(lib_id: str | None = None) -> dict:
@@ -227,7 +300,20 @@ def reindex_library(lib: dict) -> dict:
     lock = _lock_for(lib["id"])
     with lock:
         version = syncer.current_version(Path(lib["content"])) or ""
-        conn = search_core.connect(lib["db"])
+        db_path = Path(lib["db"])
+        try:
+            conn = search_core.connect(db_path)
+        except Exception as first:  # noqa: BLE001
+            # The SQLite index is derived data; rebuild from Markdown if the file is damaged.
+            for extra in (db_path, Path(str(db_path) + "-wal"), Path(str(db_path) + "-shm")):
+                try:
+                    extra.unlink()
+                except OSError:
+                    pass
+            try:
+                conn = search_core.connect(db_path)
+            except Exception as second:  # noqa: BLE001
+                raise RuntimeError(f"无法重建索引（原索引可能已损坏：{first}）: {second}") from None
         try:
             info = search_core.index_content(
                 conn, Path(lib["content"]), content_version=version, index_origin="local"
@@ -242,14 +328,20 @@ def reindex_library(lib: dict) -> dict:
 
 
 def library_summary(lib: dict) -> dict:
+    # A damaged/unreadable index must not take down the whole library list.
+    index_error = None
     with _lock_for(lib["id"]):
-        conn = search_core.connect(lib["db"])
         try:
-            st = search_core.status(conn)
-        finally:
-            conn.close()
+            conn = search_core.connect(lib["db"])
+            try:
+                st = search_core.status(conn)
+            finally:
+                conn.close()
+        except Exception as e:  # noqa: BLE001
+            st = {"docs": 0, "sections": 0, "meta": {}}
+            index_error = str(e)
     meta = st.get("meta") or {}
-    return {
+    summary = {
         "id": lib["id"],
         "name": lib["name"],
         "description": lib["description"],
@@ -260,9 +352,13 @@ def library_summary(lib: dict) -> dict:
         "indexOrigin": meta.get("index_origin"),
         "indexContentVersion": meta.get("content_version"),
         "contentVersion": syncer.current_version(Path(lib["content"])),
+        "manifestSpec": lib.get("manifestSpec") or "",
         "manifestConfigured": bool(lib["manifest"]),
         "lastIndex": INDEX_INFO.get(lib["id"]),
     }
+    if index_error is not None:
+        summary["indexError"] = index_error
+    return summary
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -416,6 +512,24 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError as e:
                     return self._error(400, str(e))
                 return self._json(201, {"ok": True, "library": summary})
+            if path == "/api/libraries/update":
+                try:
+                    lib = self._library(qs, body)
+                    summary = update_library(lib, body if isinstance(body, dict) else {})
+                except KeyError as e:
+                    return self._error(404, f"未知数据库：{e.args[0]}")
+                except ValueError as e:
+                    return self._error(400, str(e))
+                return self._json(200, {"ok": True, "library": summary})
+            if path == "/api/libraries/delete":
+                try:
+                    lib = self._library(qs, body)
+                    result = delete_library(lib)
+                except KeyError as e:
+                    return self._error(404, f"未知数据库：{e.args[0]}")
+                except ValueError as e:
+                    return self._error(400, str(e))
+                return self._json(200, result)
             if path == "/api/update":
                 return self._api_update(qs, body)
             if path == "/api/reindex":
@@ -434,7 +548,7 @@ class Handler(BaseHTTPRequestHandler):
         lib = self._library(qs, body)
         manifest = lib["manifest"]
         if not manifest:
-            return self._error(400, f"数据库「{lib['name']}」未配置更新源：新建数据库时填写 manifest，或编辑 libraries.json 为该库设置 manifest 路径或 URL")
+            return self._error(400, f"数据库「{lib['name']}」未配置更新源：请在左侧「管理数据库」中填写该库的 manifest 路径或 URL")
         lock = _lock_for(lib["id"])
         with lock:
             try:

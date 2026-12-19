@@ -1,41 +1,41 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "2026.12.20-support-docs-6",
-  "generatedAt": "2026-12-19T18:03:20Z",
+  "contentVersion": "2026.12.20-support-docs-7",
+  "generatedAt": "2026-12-19T20:18:22Z",
   "bundle": {
     "file": "docs-bundle.zip",
-    "sha256": "a7c1a020716a973f9e0a4fe176708241f599c063e17006a20d0b8ab62fb2ab6c",
-    "size": 11187
+    "sha256": "ee7922c0fb9ec6e9e9a287c3003f989faea9912525102f559d69c6fdaafca3f2",
+    "size": 12197
   },
   "index": {
     "schemaVersion": 1,
     "file": "docs.db",
-    "sha256": "6b012edc125e5092398cfaeaa59bfec9d26a8d743155c50335bec7b5d55e3f0f",
-    "size": 159744,
+    "sha256": "3b1a3ee14b6165e24598faeb80370dc0785edb882f7a592fab7d16c6c8135154",
+    "size": 176128,
     "tokenizer": "cjk-bigram-v1",
-    "contentVersion": "2026.12.20-support-docs-6",
+    "contentVersion": "2026.12.20-support-docs-7",
     "docs": 6,
-    "sections": 36
+    "sections": 38
   },
   "files": [
     {
       "path": "入门/content-update.md",
-      "sha256": "a3fc084e4b4a104ee62bd72df45de9261dc5b9ebfa1f03aedf3e456d56843d28",
-      "size": 4328,
+      "sha256": "b378e6b8f8a2abec7e1fe87152c5f24e2cb4739adb168f8dafbf431d912d76af",
+      "size": 4769,
       "title": "下载与更新数据库",
       "category": "入门"
     },
     {
       "path": "入门/faq.md",
-      "sha256": "42d2859cdc94bb56864402aad1f0df2d67a0043f88461353437e07d9d426a4bc",
-      "size": 2479,
+      "sha256": "8cf266d7c508f2ea11b37ade6efa161db939a69883c1725a0f76059637577cf2",
+      "size": 3079,
       "title": "常见问题",
       "category": "入门"
     },
     {
       "path": "入门/getting-started.md",
-      "sha256": "0806b361b763e034d8d5617d580776258290463054570c645b6636322f531d44",
-      "size": 4609,
+      "sha256": "d547fbf43dde23cfa7968e388285d2e2ce8d5ce117a59f855bd21fda4599e0d8",
+      "size": 6143,
       "title": "快速开始",
       "category": "入门"
     },
@@ -55,8 +55,8 @@
     },
     {
       "path": "开发者/content-repo.md",
-      "sha256": "cee372f64965b7c765adf58576fe7c3595836e88239c97880c9dfeb5de3e5ba2",
-      "size": 4148,
+      "sha256": "73281d79f7b1a31052795f82dd9b0206551c05b60f865e85253982bfdcfe692f",
+      "size": 4347,
       "title": "内容仓库规范",
       "category": "开发者"
     }

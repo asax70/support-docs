@@ -39,6 +39,9 @@
           <button class="library-add-btn" id="new-library-btn" type="button" title="新建数据库" aria-label="新建数据库">
             <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
           </button>
+          <button class="library-add-btn" id="manage-libraries-btn" type="button" title="管理数据库" aria-label="管理数据库">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
         </div>
       </div>
       <nav class="sidebar-nav" id="sidebar-nav"></nav>
@@ -80,6 +83,7 @@
               </div>
               <div class="update-menu-note" id="auto-update-note">已关闭 · 每次更新都需要手动点击</div>
               <div id="update-list"></div>
+              <div class="update-menu-foot">数据库旁的 ⚙ 可编辑名称、描述、更新源或重建索引</div>
             </div>
           </div>
           <div class="theme-wrap">
@@ -188,6 +192,51 @@
         <button type="submit" class="btn-primary" id="new-library-submit">创建数据库</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="manage-library-dialog" class="form-dialog manage-dialog" aria-labelledby="manage-library-title">
+    <div class="form-dialog-inner">
+      <div class="form-dialog-head">
+        <h2 id="manage-library-title">管理数据库</h2>
+        <button type="button" class="form-close" id="manage-library-close" aria-label="关闭">×</button>
+      </div>
+      <label class="field">
+        <span>选择要管理的数据库</span>
+        <select id="manage-library-select" class="manage-select"></select>
+      </label>
+      <div class="manage-stats" id="manage-library-stats" aria-live="polite"></div>
+      <form id="manage-library-form" novalidate>
+        <label class="field">
+          <span>数据库 ID <em>创建后不可修改</em></span>
+          <input id="manage-library-id" type="text" readonly tabindex="-1">
+        </label>
+        <label class="field">
+          <span>显示名称</span>
+          <input id="manage-library-name" type="text" maxlength="80" required autocomplete="off">
+        </label>
+        <label class="field">
+          <span>描述 <em>可选</em></span>
+          <input id="manage-library-description" type="text" maxlength="300" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>更新源 manifest <em>路径或 https 链接，留空表示不更新</em></span>
+          <input id="manage-library-manifest" type="text" placeholder="https://github.com/&lt;owner&gt;/&lt;repo&gt;/releases/latest/download/manifest.json" autocomplete="off" spellcheck="false">
+        </label>
+        <p class="form-error" id="manage-library-error" role="alert" hidden></p>
+        <div class="manage-actions">
+          <button type="submit" class="btn-primary" id="manage-library-save">保存修改</button>
+          <button type="button" class="btn-secondary" id="manage-library-reindex">重建本地索引</button>
+          <button type="button" class="btn-secondary" id="manage-library-update">检查更新</button>
+        </div>
+      </form>
+      <div class="manage-danger-zone">
+        <div class="manage-danger-text">
+          <strong>删除数据库</strong>
+          <span>删除本地文档、索引和该数据库配置，无法恢复。</span>
+        </div>
+        <button type="button" class="btn-danger" id="manage-library-delete">删除数据库</button>
+      </div>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status"></div>
