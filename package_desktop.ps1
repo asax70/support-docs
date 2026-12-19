@@ -29,7 +29,16 @@ New-Item -ItemType Directory -Path $buildStage -Force | Out-Null
 
 Copy-Item -LiteralPath $exe -Destination (Join-Path $buildStage 'support-docs.exe') -Force
 Copy-Item -LiteralPath (Join-Path $root 'libraries.json') -Destination (Join-Path $buildStage 'libraries.json') -Force
-Copy-Item -LiteralPath (Join-Path $root 'libraries') -Destination (Join-Path $buildStage 'libraries') -Recurse -Force
+$registry = Get-Content -LiteralPath (Join-Path $root 'libraries.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+New-Item -ItemType Directory -Path (Join-Path $buildStage 'libraries') -Force | Out-Null
+foreach ($lib in $registry.libraries) {
+  $libId = [string]$lib.id
+  if (-not $libId) { continue }
+  $libSrc = Join-Path $root (Join-Path 'libraries' $libId)
+  if (Test-Path -LiteralPath $libSrc) {
+    Copy-Item -LiteralPath $libSrc -Destination (Join-Path $buildStage (Join-Path 'libraries' $libId)) -Recurse -Force
+  }
+}
 # Indexes are machine-local caches; omit them so the first launch builds a clean local index
 # instead of comparing nanosecond file stats against mtimes rewritten by zip extraction.
 Get-ChildItem -LiteralPath (Join-Path $buildStage 'libraries') -Directory | ForEach-Object {

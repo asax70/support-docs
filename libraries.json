@@ -5,12 +5,6 @@
       "name": "支持文档",
       "description": "支持文档的示例文档库",
       "manifest": "dist/manifest.json"
-    },
-    {
-      "id": "01",
-      "name": "测试",
-      "description": "",
-      "manifest": ""
     }
   ]
 }
