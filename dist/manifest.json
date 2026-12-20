@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "2026.12.20-support-docs-7",
-  "generatedAt": "2026-12-19T20:18:22Z",
+  "contentVersion": "2026.12.20-support-docs-8",
+  "generatedAt": "2026-12-20T06:49:44Z",
   "bundle": {
     "file": "docs-bundle.zip",
-    "sha256": "ee7922c0fb9ec6e9e9a287c3003f989faea9912525102f559d69c6fdaafca3f2",
-    "size": 12197
+    "sha256": "c7d67b8484fde64599102a16fcb832586a2e6d10cf36e41addba5303faccf7ba",
+    "size": 12157
   },
   "index": {
     "schemaVersion": 1,
     "file": "docs.db",
-    "sha256": "3b1a3ee14b6165e24598faeb80370dc0785edb882f7a592fab7d16c6c8135154",
-    "size": 176128,
+    "sha256": "0994be7df4e5154bb2be85346363b43f04ce84ed03c9f73256dad4af1751f8e9",
+    "size": 180224,
     "tokenizer": "cjk-bigram-v1",
-    "contentVersion": "2026.12.20-support-docs-7",
+    "contentVersion": "2026.12.20-support-docs-8",
     "docs": 6,
     "sections": 38
   },
@@ -27,15 +27,15 @@
     },
     {
       "path": "入门/faq.md",
-      "sha256": "8cf266d7c508f2ea11b37ade6efa161db939a69883c1725a0f76059637577cf2",
-      "size": 3079,
+      "sha256": "0af9d8f79ff1e7e11aeb167861692d27272399c1dca4aaeb1e24089edc55519f",
+      "size": 3071,
       "title": "常见问题",
       "category": "入门"
     },
     {
       "path": "入门/getting-started.md",
-      "sha256": "d547fbf43dde23cfa7968e388285d2e2ce8d5ce117a59f855bd21fda4599e0d8",
-      "size": 6143,
+      "sha256": "3de23c19acddc0d5326a1ef207b63bd2e412239b3a59ff42f561ad3d2089e13e",
+      "size": 6180,
       "title": "快速开始",
       "category": "入门"
     },
@@ -55,8 +55,8 @@
     },
     {
       "path": "开发者/content-repo.md",
-      "sha256": "73281d79f7b1a31052795f82dd9b0206551c05b60f865e85253982bfdcfe692f",
-      "size": 4347,
+      "sha256": "663fb2d6b8ee61588010f11581e196dfdf552c33e7d403926553d615f45ec08d",
+      "size": 4282,
       "title": "内容仓库规范",
       "category": "开发者"
     }

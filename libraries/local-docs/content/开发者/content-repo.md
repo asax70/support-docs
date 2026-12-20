@@ -5,7 +5,7 @@ category: 开发者
 updated: 2026-12-20
 ---
 
-每个数据库对应一个 GitHub 项目（内容仓库），只需要放 Markdown 文档和文档引用的资源文件。不要把客户端代码、构建产物和私钥放进去。当前原型会把图片打包下载，但正文渲染暂不显示图片，只保留图片的替代文本；抓取飞书 / Google 文档时图片也以占位文本保留。
+每个数据库对应一个 GitHub 项目（内容仓库），只需要放 Markdown 文档和文档引用的资源文件。不要把客户端代码、构建产物和私钥放进去。当前原型会把图片打包下载，但正文渲染暂不显示图片，只保留图片的替代文本；抓取 Google 文档时图片也以占位文本保留。
 
 ## 目录结构
 
@@ -46,17 +46,16 @@ https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
 
 客户端不需要调用 GitHub API，也就不会受到每小时 60 次的未登录限流影响。`docs.db` 是预构建的 SQLite FTS5 索引，客户端校验后会直接安装；旧 manifest 没有 `index` 字段时仍会自动回退到本地重建索引。
 
-## 抓取飞书 / Google 文档
+## 抓取 Google 文档
 
-如果数据库内容来自指定的飞书或 Google 文档，在仓库根目录的 `sources.json` 的 `documents` 中逐条填写文档链接、目标数据库 `library` 和输出 `path`。在 Actions 中手动运行 **Import specified documents**（只有 `workflow_dispatch`，没有默认定时触发），并配置相应的 Secrets：
+如果数据库内容来自指定的 Google 文档，在仓库根目录的 `sources.json` 的 `documents` 中逐条填写文档链接、目标数据库 `library` 和输出 `path`。在 Actions 中手动运行 **Import specified Google Docs**（只有 `workflow_dispatch`，没有默认定时触发），并配置以下 Secrets：
 
-- 飞书：`FEISHU_APP_ID` + `FEISHU_APP_SECRET`，或 `FEISHU_ACCESS_TOKEN`
 - Google：`GOOGLE_SERVICE_ACCOUNT_JSON`、`GOOGLE_ACCESS_TOKEN` 或 `GOOGLE_API_KEY`
 
-手动运行后导入脚本只抓取 `sources.json` 中列出的文档并提交到 `libraries/<library-id>/content/`，随后由发布工作流生成新的 Release。凭证只保存在 GitHub Secrets 或本地环境变量中，不进入客户端。
+手动运行后导入脚本只抓取 `sources.json` 中列出的文档并提交到 `libraries/<library-id>/content/`，随后由发布工作流生成新的 Release。凭证只保存在 GitHub Secrets 或本地环境变量中，不进入客户端。当前仅支持 Google 文档来源。
 
 ## 版本号规则
 
-`contentVersion` 建议使用日期加序号或内容标识，例如 `2026.12.20-support-docs-7`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。
+`contentVersion` 建议使用日期加序号或内容标识，例如 `2026.12.20-support-docs-8`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。
 
 如果 manifest 结构发生不兼容变化，要提升 `schemaVersion`。旧客户端遇到不认识的 `schemaVersion` 会拒绝更新并提示升级应用。

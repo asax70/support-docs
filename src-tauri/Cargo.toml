@@ -1,6 +1,6 @@
 [package]
 name = "support-docs"
-version = "1.0.0"
+version = "1.0.1"
 description = "Support Docs desktop client"
 authors = ["Support Docs"]
 edition = "2021"

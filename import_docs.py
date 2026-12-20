@@ -1,14 +1,14 @@
-"""Import explicitly configured Feishu / Google Docs documents into local libraries.
+"""Import explicitly configured Google Docs documents into local libraries.
 
 Usage:
   python import_docs.py --list
   python import_docs.py                         # all enabled entries in sources.json
-  python import_docs.py --only feishu-guide     # one configured document
-  python import_docs.py --source feishu --url https://xxx.feishu.cn/docx/xxxx \
+  python import_docs.py --only gdocs-guide      # one configured document
+  python import_docs.py --url https://docs.google.com/document/d/xxxx/edit \
       --library local-docs --path 入门/项目说明.md --category 入门
 
-Credentials are read from environment variables (see importers/feishu.py and
-importers/gdocs.py). Imported files are written under libraries/<library>/content/.
+Credentials are read from environment variables (see importers/gdocs.py).
+Imported files are written under libraries/<library>/content/.
 """
 
 from __future__ import annotations
@@ -50,8 +50,8 @@ def load_config(path: Path) -> list[dict]:
         if not isinstance(raw, dict):
             raise ImportFailure(f"documents[{idx}] 必须是对象")
         source = str(raw.get("source") or "").strip().lower()
-        if source not in ("feishu", "gdocs"):
-            raise ImportFailure(f"documents[{idx}].source 只能是 feishu 或 gdocs，当前为 {source!r}")
+        if source != "gdocs":
+            raise ImportFailure(f"documents[{idx}].source 仅支持 gdocs（Google 文档），当前为 {source!r}")
         url = str(raw.get("url") or "").strip()
         if not url:
             raise ImportFailure(f"documents[{idx}] 缺少 url（指定要抓取的文档链接或 id）")
@@ -81,14 +81,9 @@ def registered_library_ids() -> set[str] | None:
 
 
 def fetch_one(entry: dict) -> dict:
-    source = entry["source"]
+    from importers.gdocs import fetch_document
+
     title = entry.get("title") or None
-    if source == "feishu":
-        from importers.feishu import fetch_document
-    elif source == "gdocs":
-        from importers.gdocs import fetch_document
-    else:
-        raise ImportFailure(f"未知来源：{source}")
     return fetch_document(entry["url"], title_override=title)
 
 
@@ -148,12 +143,12 @@ def import_entry(entry: dict, *, dry_run: bool = False) -> dict:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Import specified Feishu / Google Docs documents into local libraries")
+    ap = argparse.ArgumentParser(description="Import specified Google Docs documents into local libraries")
     ap.add_argument("--config", default=str(DEFAULT_CONFIG), help="sources.json path")
     ap.add_argument("--list", action="store_true", help="list configured documents and exit")
     ap.add_argument("--only", action="append", default=[], help="import only these configured ids (repeatable or comma-separated)")
-    ap.add_argument("--source", choices=["feishu", "gdocs"], help="filter configured entries, or specify source with --url")
-    ap.add_argument("--url", help="one-off document url/token (requires --source)")
+    ap.add_argument("--source", choices=["gdocs"], default="gdocs", help="document source (only gdocs / Google Docs is supported)")
+    ap.add_argument("--url", help="one-off Google Docs url/id")
     ap.add_argument("--library", default="local-docs", help="one-off target library id")
     ap.add_argument("--path", default="", help="one-off output path under the library content/ directory")
     ap.add_argument("--category", default="未分类", help="one-off category")
@@ -163,11 +158,9 @@ def main() -> None:
 
     try:
         if args.url:
-            if not args.source:
-                raise ImportFailure("使用 --url 一次性导入时必须同时指定 --source feishu|gdocs")
             entries = [{
-                "id": f"adhoc-{args.source}",
-                "source": args.source,
+                "id": "adhoc-gdocs",
+                "source": "gdocs",
                 "url": args.url,
                 "library": args.library,
                 "path": args.path,

@@ -2,7 +2,7 @@
 
 一个“内容在本地、搜索也在本地”的文档工具：**Windows 桌面便携版**与 **Android APK**（Tauri 2 + Rust + 原生 SQLite FTS5）以及用于开发/维护的 Python 标准库服务端共用同一套 `web/` 前端和检索规则。前端交互参考 Starlight 文档站的 Ctrl+K 搜索面板，支持道馆 / Codex / Gemini 三套主题。
 
-当前版本：**1.0.0**。GitHub 仓库：<https://github.com/asax70/support-docs>（Releases 提供打包好的桌面便携版与 Android APK）。
+当前版本：**1.0.1**。GitHub 仓库：<https://github.com/asax70/support-docs>（Releases 提供打包好的桌面便携版与 Android APK）。
 
 ## 快速开始
 
@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File .\package_desktop.ps1
 
 ### Android APK
 
-将 `release/SupportDocs-Android-arm64-v1.0.0.apk` 传到 Android 7.0+（arm64-v8a）手机安装即可。首次启动会在应用私有目录解包内置的“支持文档”示例库并安装预构建索引，之后可离线搜索和阅读；新建数据库、填写 GitHub Release 更新源、手动检查更新和主题切换与桌面端一致。应用使用 rustls 访问 HTTPS，更新源无需额外 TLS 动态库。
+将 `release/SupportDocs-Android-arm64-v1.0.1.apk` 传到 Android 7.0+（arm64-v8a）手机安装即可。首次启动会在应用私有目录解包内置的“支持文档”示例库并安装预构建索引，之后可离线搜索和阅读；新建数据库、填写 GitHub Release 更新源、手动检查更新和主题切换与桌面端一致。应用使用 rustls 访问 HTTPS，更新源无需额外 TLS 动态库。
 
 本机已配置 Android SDK 37、Build-Tools 37.0.0、NDK 29.0.13846066、JDK 21 与 Rust 四个 Android 目标。重新构建 APK：
 
@@ -85,8 +85,8 @@ local-docs/
   search_core.py      # 分词、Markdown 解析、FTS5 索引、搜索、片段高亮、Markdown 渲染
   pack.py             # 把某个库的 content/ 打成 docs-bundle.zip + 预构建 docs.db + manifest.json
   sync.py             # 从 manifest 下载并原子更新指定库的内容目录与预构建索引
-  import_docs.py      # 按 sources.json 抓取指定飞书 / Google 文档并转成 Markdown
-  importers/          # 飞书、Google Docs 来源适配与 Markdown 转换（纯标准库）
+  import_docs.py      # 按 sources.json 抓取指定 Google 文档并转成 Markdown
+  importers/          # Google Docs 来源适配与 Markdown 转换（纯标准库）
   sources.json        # 要抓取的指定文档列表（维护者填写）
   libraries.json      # 数据库注册表：库 id / 名称 / manifest 来源
   libraries/<id>/content/   # 该库的 Markdown 文档与 .content-version
@@ -140,9 +140,9 @@ curl -X POST "http://127.0.0.1:8765/api/update?library=local-docs"
 https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
 ```
 
-## 抓取指定飞书 / Google 文档（维护者使用）
+## 抓取指定 Google 文档（维护者使用）
 
-来源适配只负责在“发布前”把**明确指定的文档**抓成 Markdown；最终用户仍然只用本地客户端点“检查更新”，不需要登录飞书或谷歌，也不会在后台自动更新。
+来源适配只负责在“发布前”把**明确指定的 Google 文档**抓成 Markdown；最终用户仍然只用本地客户端点“检查更新”，不需要登录 Google，也不会在后台自动更新。
 
 1. 复制示例配置并填写要抓取的文档链接：
 
@@ -153,14 +153,6 @@ copy sources.example.json sources.json   # 或直接在 sources.json 的 documen
 ```json
 {
   "documents": [
-    {
-      "id": "feishu-guide",
-      "source": "feishu",
-      "url": "https://xxx.feishu.cn/docx/xxxxxxxx",
-      "library": "local-docs",
-      "path": "入门/飞书文档.md",
-      "category": "入门"
-    },
     {
       "id": "gdocs-guide",
       "source": "gdocs",
@@ -173,17 +165,13 @@ copy sources.example.json sources.json   # 或直接在 sources.json 的 documen
 }
 ```
 
-- `source`: `feishu` 或 `gdocs`；`url` 支持直接粘贴文档链接，也支持文档 id（飞书支持 `/docx/` 与 `/wiki/` 链接）。
+- `source`: 目前仅支持 `gdocs`；`url` 支持直接粘贴 Google 文档链接，也支持文档 id。
 - `path`: 写到 `libraries/<library>/content/` 下的相对路径；省略时按 `分类/标题.md` 生成。
 - 只会抓取 `documents` 中列出的文档，不扫空间、不扫目录。`enabled: false` 可暂时停用某条。
 
 2. 配置凭证（环境变量，勿写进仓库）：
 
 ```powershell
-# 飞书自建应用（也可直接用 FEISHU_ACCESS_TOKEN）
-$env:FEISHU_APP_ID = "cli_xxx"
-$env:FEISHU_APP_SECRET = "xxx"
-
 # Google：服务账号 JSON（或 GOOGLE_ACCESS_TOKEN / 仅公开文档用 GOOGLE_API_KEY）
 $env:GOOGLE_SERVICE_ACCOUNT_FILE = "credentials\google-service-account.json"
 ```
@@ -193,14 +181,14 @@ $env:GOOGLE_SERVICE_ACCOUNT_FILE = "credentials\google-service-account.json"
 ```bash
 python import_docs.py --list                  # 查看已配置的指定文档
 python import_docs.py                         # 抓取全部启用的文档
-python import_docs.py --only feishu-guide     # 只抓某一篇
-python import_docs.py --source feishu --url https://xxx.feishu.cn/docx/xxxx --library local-docs --path "入门/临时.md"
+python import_docs.py --only gdocs-guide      # 只抓某一篇
+python import_docs.py --url https://docs.google.com/document/d/xxxx/edit --library local-docs --path "入门/临时.md"
 python import_docs.py --dry-run               # 只抓取转换、不写文件
 ```
 
 写入后的文档带 `title/category/source/source_id/source_url/source_revision` frontmatter。之后照常打包（`python pack.py --content libraries/local-docs/content --out dist`）并发布到 GitHub Release，客户端点“检查更新”即可下载。
 
-如果希望在自己的 GitHub 仓库里手动触发抓取：把凭证配置为仓库 Secrets（`FEISHU_APP_ID`/`FEISHU_APP_SECRET` 或 `FEISHU_ACCESS_TOKEN`，`GOOGLE_ACCESS_TOKEN` 或 `GOOGLE_SERVICE_ACCOUNT_JSON` 或 `GOOGLE_API_KEY`），在 Actions 里手动运行 **Import specified documents**（`workflow_dispatch`，没有默认定时触发）。它只抓取 `sources.json` 中列出的文档并提交内容，随后由 **Publish content bundle** 打包发布。
+如果希望在自己的 GitHub 仓库里手动触发抓取：把凭证配置为仓库 Secrets（`GOOGLE_ACCESS_TOKEN` 或 `GOOGLE_SERVICE_ACCOUNT_JSON` 或 `GOOGLE_API_KEY`），在 Actions 里手动运行 **Import specified Google Docs**（`workflow_dispatch`，没有默认定时触发）。它只抓取 `sources.json` 中列出的文档并提交内容，随后由 **Publish content bundle** 打包发布。
 
 > 转换会保留标题层级（映射到 Markdown `##` 及以下，避免与文档标题冲突）、段落、粗斜体、链接、列表、代码块、引用、分割线与表格；图片和嵌入的表格/多维表格目前以占位提示，不会下载二进制附件。
 
@@ -231,6 +219,6 @@ cargo test --features custom-protocol
 `package_android.ps1` 会在构建后自动调用 `apksigner verify` 并输出 APK 的 SHA-256；如需手工检查 APK 清单与原生库：
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\aapt2.exe" dump badging release\SupportDocs-Android-arm64-v1.0.0.apk
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --verbose release\SupportDocs-Android-arm64-v1.0.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\aapt2.exe" dump badging release\SupportDocs-Android-arm64-v1.0.1.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --verbose release\SupportDocs-Android-arm64-v1.0.1.apk
 ```

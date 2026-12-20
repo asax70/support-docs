@@ -15,7 +15,7 @@ updated: 2026-12-20
 
 ## Android APK
 
-把 `SupportDocs-Android-arm64-v1.0.0.apk` 传到 Android 7.0 及以上（arm64-v8a）手机，点击安装并允许“安装未知来源应用”即可，不需要安装 Python 或 Node。
+把 `SupportDocs-Android-arm64-v1.0.1.apk` 传到 Android 7.0 及以上（arm64-v8a）手机，点击安装并允许“安装未知来源应用”即可，不需要安装 Python 或 Node。
 
 首次启动时，应用会在自己的私有数据目录中解包内置的“支持文档”示例库并安装预构建索引，随后就能离线阅读和搜索。Android 端的数据保存在应用私有目录（`libraries.json`、`libraries/`、`dist/` 的结构与桌面端一致），其他应用无法直接访问；卸载应用会清除这些数据，更新或重装前请注意备份。新建数据库、通过数据库旁的 ⚙ 管理已有数据库（改名、填写更新源、重建索引、删除）、按数据库手动检查更新、三套主题和搜索方式都与桌面端一致；自动更新开关同样默认关闭。
 
@@ -63,16 +63,16 @@ updated: 2026-12-19
 
 如果不写 frontmatter，标题会从一级标题读取，再没有就用文件名代替。
 
-## 抓取指定飞书 / Google 文档
+## 抓取指定 Google 文档
 
-维护者可以在 `sources.json` 的 `documents` 数组中填写要抓取的文档链接和输出路径，配置对应凭证后运行：
+维护者可以在 `sources.json` 的 `documents` 数组中填写要抓取的 Google 文档链接和输出路径，配置对应凭证后运行：
 
 ```bash
 python import_docs.py --list
 python import_docs.py
 ```
 
-它只会抓取明确列出的文档，并转成 Markdown 写入对应数据库的 `content/` 目录。最终用户仍然只通过“检查更新”下载打包好的内容，不需要登录飞书或 Google。
+它只会抓取明确列出的 Google 文档，并转成 Markdown 写入对应数据库的 `content/` 目录。最终用户仍然只通过“检查更新”下载打包好的内容，不需要登录 Google。当前仅支持 Google 文档来源。
 
 ## 打开搜索
 
