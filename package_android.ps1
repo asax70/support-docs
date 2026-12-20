@@ -63,8 +63,8 @@ if ($dstItem.LinkType) { throw "jniLibs entry is still a symbolic link: $dst" }
 Write-Host "      liblocaldocs_lib.so: $($dstItem.Length) bytes"
 
 Write-Host '[2/4] Assembling Android release APK with Gradle...'
-$versionName = '1.0.1'
-$versionCode = 1000001
+$versionName = '1.1.0'
+$versionCode = 1001000
 $confPath = Join-Path $root 'src-tauri\tauri.conf.json'
 if (Test-Path -LiteralPath $confPath) {
     $conf = Get-Content -LiteralPath $confPath -Raw -Encoding UTF8 | ConvertFrom-Json

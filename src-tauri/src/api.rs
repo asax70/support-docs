@@ -704,7 +704,8 @@ fn api_update(state: &AppState, qs: &HashMap<String, String>, body: Option<&Valu
         .get("indexInstalled")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    let index_info = if index_installed {
+    let client_imports = crate::gdocs::has_client_imports(&lib.content);
+    let index_info = if index_installed && !client_imports {
         let conn = connect(&lib.db)?;
         let st = index::status(&conn)?;
         json!({
@@ -749,6 +750,24 @@ fn api_post(state: &AppState, path: &str, qs: &HashMap<String, String>, body: Op
         }
         "/api/libraries/delete" => delete_library(state, qs, body),
         "/api/update" => api_update(state, qs, body),
+        "/api/import/gdocs" => {
+            let lib = library_from_query(state, qs, body)?;
+            let payload = match body {
+                Some(v) if v.is_object() => v.clone(),
+                _ => json!({}),
+            };
+            let lock = state.lock_for(&lib.id);
+            let _guard = lock.lock().unwrap();
+            let mut result = crate::gdocs::import_from_payload(&lib.content, &payload)?;
+            let info = reindex_library_inner(&lib)?;
+            if let Some(map) = result.as_object_mut() {
+                map.insert("ok".into(), json!(true));
+                map.insert("library".into(), json!(lib.id));
+                map.insert("libraryName".into(), json!(lib.name));
+                map.insert("index".into(), info);
+            }
+            Ok(result)
+        }
         "/api/reindex" => {
             let lib = library_from_query(state, qs, body)?;
             let info = reindex_library(state, &lib)?;

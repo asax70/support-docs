@@ -227,8 +227,15 @@ fn local_matches_manifest(content_dir: &Path, manifest: &Value) -> bool {
     if walk_files(content_dir, content_dir, &mut actual).is_err() {
         return false;
     }
-    let actual_set: HashSet<String> = actual.into_iter().collect();
+    let mut actual_set: HashSet<String> = actual.into_iter().collect();
     let expected_set: HashSet<String> = expected.keys().cloned().collect();
+    for entry in crate::gdocs::load_client_imports(content_dir) {
+        if let Ok(rel) = crate::gdocs::normalize_rel_path(&entry.path) {
+            if !expected_set.contains(&rel) {
+                actual_set.remove(&rel);
+            }
+        }
+    }
     if actual_set != expected_set {
         return false;
     }
@@ -687,6 +694,11 @@ pub fn sync_manifest(
                 bail!("sha256 mismatch for file: {rel}");
             }
         }
+        let manifest_paths: HashSet<String> = expected_files
+            .keys()
+            .map(|p| p.replace('\\', "/"))
+            .collect();
+        crate::gdocs::preserve_client_imports(&content_dir, &stage, &manifest_paths)?;
         fs::write(stage.join(".content-version"), format!("{version}\n"))?;
 
         if backup.exists() {

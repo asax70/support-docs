@@ -24,6 +24,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import gdocs_client
 import search_core
 
 SUPPORTED_SCHEMA = 1
@@ -119,7 +120,15 @@ def _local_matches_manifest(content_dir: Path, manifest: dict) -> bool:
             if any(part.startswith(".") for part in rel_parts):
                 continue
             actual.add(p.relative_to(content_dir).as_posix())
-        if actual != set(expected):
+        expected_set = set(expected)
+        for entry in gdocs_client.load_client_imports(content_dir):
+            try:
+                rel = gdocs_client.normalize_rel_path(entry["path"])
+            except gdocs_client.GdocsError:
+                continue
+            if rel not in expected_set:
+                actual.discard(rel)
+        if actual != expected_set:
             return False
         for rel, sha in expected.items():
             if _sha256_file(content_dir / rel) != sha:
@@ -355,6 +364,9 @@ def sync_manifest(
                 raise ValueError(f"bundle is missing file listed in manifest: {rel}")
             if _sha256_file(fp) != want.lower():
                 raise ValueError(f"sha256 mismatch for file: {rel}")
+        gdocs_client.preserve_client_imports(
+            content_dir, stage, {str(p).replace("\\", "/") for p in expected_files}
+        )
         (stage / ".content-version").write_text(version + "\n", encoding="utf-8")
 
         if backup.exists():

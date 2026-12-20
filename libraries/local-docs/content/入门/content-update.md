@@ -36,6 +36,7 @@ https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
 
 - `contentVersion` 和该库的 `.content-version` 一致，且本地文件列表与哈希都与 manifest 一致时，提示已是最新，不会重复下载。
 - 版本不一致，或本地文件被增删改、与 manifest 不一致时，只下载并替换该数据库的 `libraries/<id>/content/` 目录，其他数据库不受影响。
+- 通过“管理数据库 → 从 Google 文档抓取”导入的本地文档记录在 `content/.client-imports.json` 中。检查更新替换内容目录时会保留这些本地导入文档并重新纳入索引；与 manifest 文件同名的路径以 manifest 为准。
 
 ## 自动更新开关
 

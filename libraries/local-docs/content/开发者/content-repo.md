@@ -54,6 +54,16 @@ https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
 
 手动运行后导入脚本只抓取 `sources.json` 中列出的文档并提交到 `libraries/<library-id>/content/`，随后由发布工作流生成新的 Release。凭证只保存在 GitHub Secrets 或本地环境变量中，不进入客户端。当前仅支持 Google 文档来源。
 
+## 客户端直接抓取 Google 文档
+
+除维护者批量导入外，桌面端与 Android 客户端也可以在“管理数据库 → 从 Google 文档抓取”中粘贴公开分享链接，由客户端直接调用 Google 的公开 Markdown 导出端点：
+
+```
+https://docs.google.com/document/d/<文档ID>/export?format=md
+```
+
+这条路线无需 Google 账号或 API 凭证，但只适用于已设置为“知道链接的任何人可查看”的文档，不支持已发布到 Web 的 `/document/d/e/...` 链接。客户端会把导出的 Markdown 中的 base64 图片定义清理为 `*[图片]*` 占位符，限制导出内容不超过 20 MB，写入带 `title/category/description/updated/source/source_id/source_url` frontmatter 的 Markdown 文件，并记录到内容目录的 `.client-imports.json`。manifest 检查更新替换内容目录时，`sync` 会按这份记录保留本地抓取文档；打包脚本不会把 `.client-imports.json` 和已抓取文档纳入发布内容。API 为 `POST /api/import/gdocs?library=<id>`（body：`{url, category?, title?, path?}`），Rust 与 Python 两端实现一致；桌面端 Rust 端启用了 reqwest 的 `system-proxy` 以沿用 Windows 系统代理。
+
 ## 版本号规则
 
 `contentVersion` 建议使用日期加序号或内容标识，例如 `2026.12.20-support-docs-8`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。

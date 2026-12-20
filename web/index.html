@@ -229,6 +229,30 @@
           <button type="button" class="btn-secondary" id="manage-library-update">检查更新</button>
         </div>
       </form>
+      <div class="manage-import-zone">
+        <div class="manage-import-head">
+          <strong>从 Google 文档抓取</strong>
+          <span>粘贴设置为“知道链接的任何人可查看”的 Google 文档分享链接，抓取为 Markdown 保存到当前数据库并建立本地搜索索引；本地抓取的文档会在检查更新时保留。</span>
+        </div>
+        <label class="field">
+          <span>Google 文档链接 <em>如 https://docs.google.com/document/d/&lt;文档ID&gt;/edit</em></span>
+          <input id="manage-gdocs-url" type="text" placeholder="https://docs.google.com/document/d/.../edit" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="manage-gdocs-row">
+          <label class="field">
+            <span>分类 <em>可选，默认“导入”</em></span>
+            <input id="manage-gdocs-category" type="text" maxlength="80" placeholder="导入" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>标题 <em>可选，默认文档标题</em></span>
+            <input id="manage-gdocs-title" type="text" maxlength="120" placeholder="留空则使用 Google 文档标题" autocomplete="off">
+          </label>
+        </div>
+        <p class="form-error" id="manage-gdocs-error" role="alert" hidden></p>
+        <div class="manage-import-actions">
+          <button type="button" class="btn-primary" id="manage-gdocs-import">抓取并导入</button>
+        </div>
+      </div>
       <div class="manage-danger-zone">
         <div class="manage-danger-text">
           <strong>删除数据库</strong>

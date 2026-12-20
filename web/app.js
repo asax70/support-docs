@@ -48,6 +48,11 @@
   const manageLibraryUpdate = document.getElementById('manage-library-update');
   const manageLibraryDelete = document.getElementById('manage-library-delete');
   const manageLibraryClose = document.getElementById('manage-library-close');
+  const manageGdocsUrl = document.getElementById('manage-gdocs-url');
+  const manageGdocsCategory = document.getElementById('manage-gdocs-category');
+  const manageGdocsTitle = document.getElementById('manage-gdocs-title');
+  const manageGdocsError = document.getElementById('manage-gdocs-error');
+  const manageGdocsImport = document.getElementById('manage-gdocs-import');
   const themeBtn = document.getElementById('theme-btn');
   const themeMenu = document.getElementById('theme-menu');
   const rightSidebar = document.getElementById('right-sidebar');
@@ -372,10 +377,22 @@
     reindex: '重建本地索引',
     update: '检查更新',
     remove: '删除数据库',
+    gdocs: '抓取并导入',
   };
   let manageAction = '';
   let manageConfirmDelete = false;
   let manageConfirmTimer = null;
+
+  function showGdocsError(message) {
+    if (!manageGdocsError) return;
+    if (message) {
+      manageGdocsError.textContent = message;
+      manageGdocsError.hidden = false;
+    } else {
+      manageGdocsError.textContent = '';
+      manageGdocsError.hidden = true;
+    }
+  }
 
   function resetDeleteConfirm() {
     manageConfirmDelete = false;
@@ -413,6 +430,14 @@
     manageLibraryDelete.classList.toggle('is-confirming', manageConfirmDelete && manageAction !== 'remove');
     manageLibraryDelete.title = state.libraries.length <= 1 ? '至少保留一个数据库' : '删除前需要再次点击确认';
     manageLibraryUpdate.title = lib && lib.manifestConfigured ? '从 manifest 更新源检查并下载最新文档' : '请先填写更新源 manifest 并保存';
+    if (manageGdocsImport) {
+      manageGdocsImport.disabled = busy || !lib;
+      manageGdocsImport.textContent = manageAction === 'gdocs' ? '抓取中…' : MANAGE_BTN_TEXT.gdocs;
+      manageGdocsImport.title = lib ? '抓取公开的 Google 文档并导入到当前数据库' : '请先选择一个数据库';
+    }
+    if (manageGdocsUrl) manageGdocsUrl.disabled = busy || !lib;
+    if (manageGdocsCategory) manageGdocsCategory.disabled = busy || !lib;
+    if (manageGdocsTitle) manageGdocsTitle.disabled = busy || !lib;
   }
 
   function renderManageSelect(selectedId) {
@@ -442,6 +467,8 @@
       manageLibraryName.value = '';
       manageLibraryDescription.value = '';
       manageLibraryManifest.value = '';
+      showManageError('');
+      showGdocsError('');
       refreshManageButtons();
       return;
     }
@@ -456,6 +483,7 @@
     appendManageStat('更新源', lib.manifestConfigured ? '已配置' : '未配置');
     if (lib.indexError) appendManageStat('索引错误', lib.indexError, 'is-error');
     showManageError('');
+    showGdocsError('');
     refreshManageButtons();
   }
 
@@ -492,8 +520,9 @@
       return;
     }
     resetDeleteConfirm();
-    manageAction = 'save';
     showManageError('');
+    showGdocsError('');
+    manageAction = 'save';
     refreshManageButtons();
     try {
       await api('/api/libraries/update?library=' + encodeURIComponent(id), {
@@ -528,6 +557,7 @@
     resetDeleteConfirm();
     manageAction = 'reindex';
     showManageError('');
+    showGdocsError('');
     refreshManageButtons();
     try {
       const data = await api('/api/reindex?library=' + encodeURIComponent(id), { method: 'POST' });
@@ -561,6 +591,7 @@
     resetDeleteConfirm();
     manageAction = 'update';
     showManageError('');
+    showGdocsError('');
     refreshManageButtons();
     try {
       const data = await api('/api/update?library=' + encodeURIComponent(id), { method: 'POST' });
@@ -597,6 +628,53 @@
     }
   }
 
+  async function importGoogleDoc() {
+    if (manageAction || state.updatingLibrary) return;
+    const id = manageLibrarySelect.value;
+    const lib = state.libraries.find((l) => l.id === id);
+    if (!lib) return;
+    const url = (manageGdocsUrl?.value || '').trim();
+    const category = (manageGdocsCategory?.value || '').trim();
+    const title = (manageGdocsTitle?.value || '').trim();
+    if (!url) {
+      showGdocsError('请粘贴公开的 Google 文档分享链接');
+      manageGdocsUrl?.focus();
+      return;
+    }
+    resetDeleteConfirm();
+    manageAction = 'gdocs';
+    showManageError('');
+    showGdocsError('');
+    refreshManageButtons();
+    try {
+      const data = await api('/api/import/gdocs?library=' + encodeURIComponent(id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, category, title }),
+      });
+      const doc = data.doc || {};
+      await loadLibraries();
+      if (id === state.library) {
+        await Promise.all([loadStatus(), loadDocs()]);
+        if (location.hash.startsWith('#/doc/')) route();
+        else renderHome();
+      }
+      if (state.libraries.some((l) => l.id === id)) {
+        renderManageSelect(id);
+        syncManageFields();
+      }
+      if (manageGdocsUrl) manageGdocsUrl.value = '';
+      if (manageGdocsTitle) manageGdocsTitle.value = '';
+      const verb = data.updated ? '已更新' : '已导入';
+      toast(`${verb}「${doc.title || 'Google 文档'}」到「${lib.name}」`, 'ok');
+    } catch (err) {
+      showGdocsError(err.message || '抓取 Google 文档失败');
+    } finally {
+      manageAction = '';
+      refreshManageButtons();
+    }
+  }
+
   async function deleteManageLibrary() {
     if (manageAction || state.updatingLibrary) return;
     const id = manageLibrarySelect.value;
@@ -626,6 +704,7 @@
     resetDeleteConfirm();
     manageAction = 'remove';
     showManageError('');
+    showGdocsError('');
     refreshManageButtons();
     const wasActive = id === state.library;
     try {
@@ -664,7 +743,14 @@
   if (manageLibraryUpdate) manageLibraryUpdate.addEventListener('click', updateManageLibrary);
   if (manageLibraryDelete) manageLibraryDelete.addEventListener('click', deleteManageLibrary);
   if (manageLibraryClose) manageLibraryClose.addEventListener('click', closeManageDialog);
-  if (manageLibrarySelect) manageLibrarySelect.addEventListener('change', () => { resetDeleteConfirm(); showManageError(''); syncManageFields(); });
+  if (manageGdocsImport) manageGdocsImport.addEventListener('click', importGoogleDoc);
+  if (manageGdocsUrl) manageGdocsUrl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      importGoogleDoc();
+    }
+  });
+  if (manageLibrarySelect) manageLibrarySelect.addEventListener('change', () => { resetDeleteConfirm(); showManageError(''); showGdocsError(''); syncManageFields(); });
   if (manageLibraryDialog) {
     manageLibraryDialog.addEventListener('click', (e) => { if (e.target === manageLibraryDialog) closeManageDialog(); });
     manageLibraryDialog.addEventListener('cancel', (e) => { if (manageAction) e.preventDefault(); });

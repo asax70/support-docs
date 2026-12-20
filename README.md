@@ -2,7 +2,7 @@
 
 一个“内容在本地、搜索也在本地”的文档工具：**Windows 桌面便携版**与 **Android APK**（Tauri 2 + Rust + 原生 SQLite FTS5）以及用于开发/维护的 Python 标准库服务端共用同一套 `web/` 前端和检索规则。前端交互参考 Starlight 文档站的 Ctrl+K 搜索面板，支持道馆 / Codex / Gemini 三套主题。
 
-当前版本：**1.0.1**。GitHub 仓库：<https://github.com/asax70/support-docs>（Releases 提供打包好的桌面便携版与 Android APK）。
+当前版本：**1.1.0**。GitHub 仓库：<https://github.com/asax70/support-docs>（Releases 提供打包好的桌面便携版与 Android APK）。
 
 ## 快速开始
 
@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File .\package_desktop.ps1
 
 ### Android APK
 
-将 `release/SupportDocs-Android-arm64-v1.0.1.apk` 传到 Android 7.0+（arm64-v8a）手机安装即可。首次启动会在应用私有目录解包内置的“支持文档”示例库并安装预构建索引，之后可离线搜索和阅读；新建数据库、填写 GitHub Release 更新源、手动检查更新和主题切换与桌面端一致。应用使用 rustls 访问 HTTPS，更新源无需额外 TLS 动态库。
+将 `release/SupportDocs-Android-arm64-v1.1.0.apk` 传到 Android 7.0+（arm64-v8a）手机安装即可。首次启动会在应用私有目录解包内置的“支持文档”示例库并安装预构建索引，之后可离线搜索和阅读；新建数据库、填写 GitHub Release 更新源、手动检查更新、从 Google 文档抓取和主题切换与桌面端一致。应用使用 rustls 访问 HTTPS，更新源无需额外 TLS 动态库。
 
 本机已配置 Android SDK 37、Build-Tools 37.0.0、NDK 29.0.13846066、JDK 21 与 Rust 四个 Android 目标。重新构建 APK：
 
@@ -55,6 +55,7 @@ python main.py
 - **文档阅读页**：安全的轻量 Markdown 渲染（标题、段落、列表、代码块、引用、表格）
 - **下载/更新（按数据库）**：每个数据库在 `libraries.json` 里配置一个 manifest；点“检查更新”后选择具体数据库，读取它的 manifest 对比版本并校验本地文件哈希 → 必要时下载 bundle → SHA-256 校验（整包 + 逐文件 + 文件数）→ 解压到临时目录 → 原子替换该库的 `content/`；如果 manifest 带 `index` 字段，还会下载并校验预构建 `docs.db`（SQLite 完整性、分词器、版本、文档列表与数量），校验失败自动回退本地重建 → 只更新该库索引；失败保留旧版本
 - **数据库管理**：侧栏数据库选择框旁的 `⚙` 打开“管理数据库”弹窗，可查看各库文档数/内容版本/索引来源/更新源状态，修改已有数据库的名称、描述和更新源 manifest，单独检查更新、重建本地索引，或删除数据库（二次确认，并同时清理 `libraries/<id>/`；至少保留一个数据库）。单个库的索引损坏不会影响数据库列表加载，重建索引时会自动重建损坏的 `docs.db`
+- **客户端抓取 Google 文档**：“管理数据库”中粘贴公开 Google 文档分享链接（需设置为“知道链接的任何人可查看”），可选填写分类与标题，客户端直接调用 Google 的 `export?format=md` 导出端点，清理 base64 图片为 `*[图片]*` 占位，写入带 frontmatter 的 Markdown 并立即重建索引；同一链接再次导入会更新原文档。本地抓取文档记录在 `content/.client-imports.json`，检查更新替换内容目录时会保留；桌面端自动沿用 Windows 系统代理，Android 使用当前网络。Rust 与 Python 服务端都提供 `POST /api/import/gdocs?library=<id>`
 
 ## 数据库注册表（libraries.json）
 
@@ -85,7 +86,8 @@ local-docs/
   search_core.py      # 分词、Markdown 解析、FTS5 索引、搜索、片段高亮、Markdown 渲染
   pack.py             # 把某个库的 content/ 打成 docs-bundle.zip + 预构建 docs.db + manifest.json
   sync.py             # 从 manifest 下载并原子更新指定库的内容目录与预构建索引
-  import_docs.py      # 按 sources.json 抓取指定 Google 文档并转成 Markdown
+  gdocs_client.py     # 客户端直接抓取公开 Google 文档（Markdown 导出、清理图片、记录本地导入）
+  import_docs.py      # 按 sources.json 抓取指定 Google 文档并转成 Markdown（维护者批量导入）
   importers/          # Google Docs 来源适配与 Markdown 转换（纯标准库）
   sources.json        # 要抓取的指定文档列表（维护者填写）
   libraries.json      # 数据库注册表：库 id / 名称 / manifest 来源
@@ -118,6 +120,7 @@ local-docs/
 | GET | `/api/doc?path=...&library=<id>` | 单个文档渲染后的 HTML 与目录 |
 | GET | `/api/status?library=<id>` | 索引统计、内容版本、是否配置更新源 |
 | POST | `/api/update?library=<id>` | 只按该库配置的 manifest 检查并更新该库内容 |
+| POST | `/api/import/gdocs?library=<id>` | 客户端抓取公开 Google 文档并导入指定库（body：`{url, category?, title?, path?}`），自动重建索引 |
 | POST | `/api/reindex?library=<id>` | 只重建指定数据库的本地索引；`docs.db` 损坏时会先删除损坏文件再重建 |
 
 ## 测试下载/更新流程
@@ -140,9 +143,15 @@ curl -X POST "http://127.0.0.1:8765/api/update?library=local-docs"
 https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
 ```
 
-## 抓取指定 Google 文档（维护者使用）
+## 抓取 Google 文档
 
-来源适配只负责在“发布前”把**明确指定的 Google 文档**抓成 Markdown；最终用户仍然只用本地客户端点“检查更新”，不需要登录 Google，也不会在后台自动更新。
+### 客户端直接抓取（最终用户）
+
+在“管理数据库”下方“从 Google 文档抓取”区域粘贴公开分享链接（`https://docs.google.com/document/d/<文档ID>/edit`，也支持 Drive 文件链接或文档 ID），可选填写分类与标题后点击“抓取并导入”。客户端不需要 Google 凭证，只支持“知道链接的任何人可查看”的文档，不支持已发布到 Web 的 `/document/d/e/...` 链接。导出的 Markdown 中 base64 图片会清理为 `*[图片]*` 占位，内容上限 20 MB；导入后立即建立本地搜索索引，同一链接再次导入会更新原文件。桌面端 Rust 端启用 reqwest `system-proxy` 自动使用 Windows 系统代理；Python 开发服务端也读取系统/环境代理。本地抓取的文档由内容目录的 `.client-imports.json` 跟踪，检查更新时保留并重新纳入索引。
+
+### 维护者批量导入
+
+维护者可以在“发布前”把**明确指定的 Google 文档**批量抓成 Markdown 并随 Release 分发。最终用户不需要登录 Google，也不会在后台自动更新或抓取。
 
 1. 复制示例配置并填写要抓取的文档链接：
 
@@ -211,7 +220,10 @@ python import_docs.py --dry-run               # 只抓取转换、不写文件
 ## 验证
 
 ```powershell
-# Rust 核心黄金对比测试 + 同步/API/Android 首启种子测试（包含 Python 生成的预构建 docs.db 兼容性）
+# 运行 Python 全量测试（客户端 Google 文档抓取 API、同步保留本地导入等）
+python -m unittest discover -s tests -v
+
+# 运行 Rust 全量测试（黄金对比、同步/API、首启种子、Google 文档抓取与更新保留等）
 cd src-tauri
 cargo test --features custom-protocol
 ```
@@ -219,6 +231,6 @@ cargo test --features custom-protocol
 `package_android.ps1` 会在构建后自动调用 `apksigner verify` 并输出 APK 的 SHA-256；如需手工检查 APK 清单与原生库：
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\aapt2.exe" dump badging release\SupportDocs-Android-arm64-v1.0.1.apk
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --verbose release\SupportDocs-Android-arm64-v1.0.1.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\aapt2.exe" dump badging release\SupportDocs-Android-arm64-v1.1.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --verbose release\SupportDocs-Android-arm64-v1.1.0.apk
 ```

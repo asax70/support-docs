@@ -24,6 +24,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import gdocs_client
 import search_core
 import sync as syncer
 
@@ -532,6 +533,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, result)
             if path == "/api/update":
                 return self._api_update(qs, body)
+            if path == "/api/import/gdocs":
+                lib = self._library(qs, body)
+                payload = body if isinstance(body, dict) else {}
+                try:
+                    with _lock_for(lib["id"]):
+                        result = gdocs_client.import_from_payload(Path(lib["content"]), payload)
+                        info = reindex_library(lib)
+                except gdocs_client.GdocsError as e:
+                    return self._error(400, str(e))
+                result["library"] = lib["id"]
+                result["libraryName"] = lib["name"]
+                result["index"] = info
+                return self._json(200, result)
             if path == "/api/reindex":
                 lib = self._library(qs, body)
                 info = reindex_library(lib)
@@ -557,7 +571,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
             except Exception as e:  # noqa: BLE001
                 return self._json(400, {"ok": False, "error": f"更新失败：{e}"})
-            if result.get("indexInstalled"):
+            if result.get("indexInstalled") and not gdocs_client.has_client_imports(Path(lib["content"])):
                 conn = search_core.connect(lib["db"])
                 try:
                     st = search_core.status(conn)
