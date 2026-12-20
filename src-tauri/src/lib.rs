@@ -1,4 +1,5 @@
 pub mod api;
+pub mod assets;
 pub mod gdocs;
 pub mod index;
 pub mod render;

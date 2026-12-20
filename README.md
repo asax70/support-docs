@@ -2,7 +2,7 @@
 
 一个“内容在本地、搜索也在本地”的文档工具：**Windows 桌面便携版**与 **Android APK**（Tauri 2 + Rust + 原生 SQLite FTS5）以及用于开发/维护的 Python 标准库服务端共用同一套 `web/` 前端和检索规则。前端交互参考 Starlight 文档站的 Ctrl+K 搜索面板，支持道馆 / Codex / Gemini 三套主题。
 
-当前版本：**1.1.0**。GitHub 仓库：<https://github.com/asax70/support-docs>（Releases 提供打包好的桌面便携版与 Android APK）。
+当前版本：**1.2.0**。GitHub 仓库：<https://github.com/asax70/support-docs>（Releases 提供打包好的桌面便携版与 Android APK）。
 
 ## 快速开始
 
@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File .\package_desktop.ps1
 
 ### Android APK
 
-将 `release/SupportDocs-Android-arm64-v1.1.0.apk` 传到 Android 7.0+（arm64-v8a）手机安装即可。首次启动会在应用私有目录解包内置的“支持文档”示例库并安装预构建索引，之后可离线搜索和阅读；新建数据库、填写 GitHub Release 更新源、手动检查更新、从 Google 文档抓取和主题切换与桌面端一致。应用使用 rustls 访问 HTTPS，更新源无需额外 TLS 动态库。
+将 `release/SupportDocs-Android-arm64-v1.2.0.apk` 传到 Android 7.0+（arm64-v8a）手机安装即可。首次启动会在应用私有目录解包内置的“支持文档”示例库并安装预构建索引，之后可离线搜索和阅读；新建数据库、填写 GitHub Release 更新源、手动检查更新、从 Google 文档抓取和主题切换与桌面端一致。应用使用 rustls 访问 HTTPS，更新源无需额外 TLS 动态库。
 
 本机已配置 Android SDK 37、Build-Tools 37.0.0、NDK 29.0.13846066、JDK 21 与 Rust 四个 Android 目标。重新构建 APK：
 
@@ -52,7 +52,9 @@ python main.py
 - **Ctrl+K 搜索对话框**：280ms 防抖、`AbortController` 取消旧请求、`↑↓` 选择、`Enter` 打开、点击子结果跳转到对应小节
 - **中文全文检索**：汉字按相邻两字切二元组、英文按小写单词切分，入库与查询使用同一套规则；FTS5 + bm25 排序（标题 8、小节标题 4、正文 1）
 - **文档 + 小节两级结果**：命中按文档分组，主摘要 + 最多 3 条小节子结果，带 `<mark>` 高亮
-- **文档阅读页**：安全的轻量 Markdown 渲染（标题、段落、列表、代码块、引用、表格）
+- **文档阅读页（富内容渲染）**：Rust 与 Python 两端输出逐字节一致的安全 HTML，支持标题/锚点/TOC、段落、嵌套列表、任务列表、表格（含对齐）、引用、删除线、反斜杠转义、自动链接、提示块（`> [!NOTE]` / `TIP` / `IMPORTANT` / `WARNING` / `CAUTION` / `INFO`，支持自定义标题）、行内与围栏代码块；脚注、图片与同库文档相对链接（Markdown 相对路径、同页 `#anchor`）会转为前端可处理的链接
+- **图片、代码块与离线阅读增强**：本地图片通过 `GET /api/asset` 安全读取（限定当前库 `content/` 内的 png/jpg/jpeg/gif/webp/svg/bmp/ico/avif，单文件 ≤ 25 MB），外部图片带 `no-referrer` 加载并支持失败占位，点击图片打开灯箱；围栏代码块显示语言栏和复制按钮，前端提供离线轻量语法高亮（Python/JS/TS/Rust/JSON/Bash/SQL/C/C++/Java/Go/HTML/XML/CSS/YAML/TOML/Markdown 等）；文档间相对链接会在应用内跳转并定位到对应章节
+- **内容校验**：`python validate.py [--content <目录>] [--json]` 检查 `libraries.json`、frontmatter 推荐字段、本地图片路径与文件是否存在、文档相对链接目标，以及图片/链接的越界和不安全协议，发布前可用于把关
 - **下载/更新（按数据库）**：每个数据库在 `libraries.json` 里配置一个 manifest；点“检查更新”后选择具体数据库，读取它的 manifest 对比版本并校验本地文件哈希 → 必要时下载 bundle → SHA-256 校验（整包 + 逐文件 + 文件数）→ 解压到临时目录 → 原子替换该库的 `content/`；如果 manifest 带 `index` 字段，还会下载并校验预构建 `docs.db`（SQLite 完整性、分词器、版本、文档列表与数量），校验失败自动回退本地重建 → 只更新该库索引；失败保留旧版本
 - **数据库管理**：侧栏数据库选择框旁的 `⚙` 打开“管理数据库”弹窗，可查看各库文档数/内容版本/索引来源/更新源状态，修改已有数据库的名称、描述和更新源 manifest，单独检查更新、重建本地索引，或删除数据库（二次确认，并同时清理 `libraries/<id>/`；至少保留一个数据库）。单个库的索引损坏不会影响数据库列表加载，重建索引时会自动重建损坏的 `docs.db`
 - **客户端抓取 Google 文档**：“管理数据库”中粘贴公开 Google 文档分享链接（需设置为“知道链接的任何人可查看”），可选填写分类与标题，客户端直接调用 Google 的 `export?format=md` 导出端点，清理 base64 图片为 `*[图片]*` 占位，写入带 frontmatter 的 Markdown 并立即重建索引；同一链接再次导入会更新原文档。本地抓取文档记录在 `content/.client-imports.json`，检查更新替换内容目录时会保留；桌面端自动沿用 Windows 系统代理，Android 使用当前网络。Rust 与 Python 服务端都提供 `POST /api/import/gdocs?library=<id>`
@@ -83,7 +85,9 @@ python main.py
 ```
 local-docs/
   main.py             # HTTP 服务 + 多库 JSON API + 静态文件
-  search_core.py      # 分词、Markdown 解析、FTS5 索引、搜索、片段高亮、Markdown 渲染
+  search_core.py      # 分词、Markdown 解析、FTS5 索引、搜索、片段高亮、富 Markdown 渲染
+  assets.py           # 本地图片/文档链接路径归一化与安全资源加载
+  validate.py         # 内容仓库校验：frontmatter、图片路径/存在性、文档链接目标与协议
   pack.py             # 把某个库的 content/ 打成 docs-bundle.zip + 预构建 docs.db + manifest.json
   sync.py             # 从 manifest 下载并原子更新指定库的内容目录与预构建索引
   gdocs_client.py     # 客户端直接抓取公开 Google 文档（Markdown 导出、清理图片、记录本地导入）
@@ -91,11 +95,11 @@ local-docs/
   importers/          # Google Docs 来源适配与 Markdown 转换（纯标准库）
   sources.json        # 要抓取的指定文档列表（维护者填写）
   libraries.json      # 数据库注册表：库 id / 名称 / manifest 来源
-  libraries/<id>/content/   # 该库的 Markdown 文档与 .content-version
+  libraries/<id>/content/   # 该库的 Markdown 文档、图片资源与 .content-version
   libraries/<id>/docs.db    # 该库的 SQLite 索引（git 忽略）
-  web/                # 前端：index.html / app.js / style.css（桌面端与 Python 服务端共用）
-  src-tauri/          # Tauri 2 + Rust 桌面端/Android 共用核心（索引/搜索/渲染/同步）、命令层与配置
-  src-tauri/tests/    # Rust 黄金对比测试（对齐 Python search_core）与同步/API/首启种子测试
+  web/                # 前端：index.html / app.js / style.css（桌面端与 Python 服务端共用；含图片水合/灯箱、代码高亮/复制、文档内链）
+  src-tauri/          # Tauri 2 + Rust 桌面端/Android 共用核心（索引/搜索/渲染/资源/同步）、命令层与配置
+  src-tauri/tests/    # Rust 黄金对比测试（对齐 Python search_core）、富内容渲染/资源 API 与同步/首启种子测试
   src-tauri/icons/    # 桌面图标与 Android 各密度启动图标（含 icon-source.png 源图）
   src-tauri/gen/android/  # Tauri 生成的 Android Gradle 工程（本地签名配置与构建产物均被忽略）
   package_desktop.ps1 # 构建 Windows 解压即用便携 zip，输出到 release/
@@ -117,7 +121,8 @@ local-docs/
 | POST | `/api/libraries/delete?library=<id>` | 删除数据库：从注册表移除并删除 `libraries/<id>/`；至少保留一个数据库 |
 | GET | `/api/search?q=&limit=10&offset=0&library=<id>` | 在指定数据库（缺省第一个库）中搜索，返回按文档分组的结果 |
 | GET | `/api/docs?library=<id>` | 指定数据库的文档列表 |
-| GET | `/api/doc?path=...&library=<id>` | 单个文档渲染后的 HTML 与目录 |
+| GET | `/api/doc?path=...&library=<id>` | 单个文档渲染后的 HTML、目录与标题锚点信息（含图片占位、提示块、脚注、代码语言栏等） |
+| GET | `/api/asset?path=...&library=<id>` | 安全读取指定库 `content/` 内的本地图片，返回 `{ok, library, path, mime, size, base64}`；越界、非图片或超限会被拒绝 |
 | GET | `/api/status?library=<id>` | 索引统计、内容版本、是否配置更新源 |
 | POST | `/api/update?library=<id>` | 只按该库配置的 manifest 检查并更新该库内容 |
 | POST | `/api/import/gdocs?library=<id>` | 客户端抓取公开 Google 文档并导入指定库（body：`{url, category?, title?, path?}`），自动重建索引 |
@@ -126,8 +131,11 @@ local-docs/
 ## 测试下载/更新流程
 
 ```bash
+# 0. 发布前校验示例库内容
+python validate.py
+
 # 1. 打包示例库当前内容，生成 dist/manifest.json、docs-bundle.zip 与预构建 docs.db
-python pack.py --content libraries/local-docs/content --out dist --version 2026.12.18-demo
+python pack.py --content libraries/local-docs/content --out dist --version 2026.12.20-support-docs-10
 
 # 2. 启动服务（默认读取 libraries.json；--manifest 可临时覆盖第一个库的更新源）
 python main.py
@@ -220,10 +228,10 @@ python import_docs.py --dry-run               # 只抓取转换、不写文件
 ## 验证
 
 ```powershell
-# 运行 Python 全量测试（客户端 Google 文档抓取 API、同步保留本地导入等）
+# 运行 Python 全量测试（客户端 Google 文档抓取、富 Markdown 渲染/本地资源 API、内容校验等）
 python -m unittest discover -s tests -v
 
-# 运行 Rust 全量测试（黄金对比、同步/API、首启种子、Google 文档抓取与更新保留等）
+# 运行 Rust 全量测试（黄金对比、富内容渲染/资源 API、同步/API、首启种子、Google 文档抓取与更新保留等）
 cd src-tauri
 cargo test --features custom-protocol
 ```
@@ -231,6 +239,6 @@ cargo test --features custom-protocol
 `package_android.ps1` 会在构建后自动调用 `apksigner verify` 并输出 APK 的 SHA-256；如需手工检查 APK 清单与原生库：
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\aapt2.exe" dump badging release\SupportDocs-Android-arm64-v1.1.0.apk
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --verbose release\SupportDocs-Android-arm64-v1.1.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\aapt2.exe" dump badging release\SupportDocs-Android-arm64-v1.2.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --verbose release\SupportDocs-Android-arm64-v1.2.0.apk
 ```

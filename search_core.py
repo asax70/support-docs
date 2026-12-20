@@ -9,6 +9,7 @@ Tokens are stored space-separated in FTS5 columns so unicode61 sees real words.
 
 from __future__ import annotations
 
+import assets
 import html
 import json
 import re
@@ -89,12 +90,31 @@ def tokens_to_text(tokens: list[str]) -> str:
 FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?", re.DOTALL)
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
-INLINE_CODE_RE = re.compile(r"`([^`]*)`")
-IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)]*)\)")
-LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]*)\)")
+INLINE_CODE_RE = re.compile(r"`([^`]+)`")
+DEST_PART = r"((?:[^()\s]|\([^()]*\))+(?:\s+(?:\"[^\"]*\"|'[^']*'))?)"
+IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(" + DEST_PART + r"\)")
+LINK_RE = re.compile(r"\[([^\]]+)\]\(" + DEST_PART + r"\)")
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 BOLD_RE = re.compile(r"(\*\*|__)(.+?)\1")
 ITALIC_RE = re.compile(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])")
+STRIKE_RE = re.compile(r"~~(.+?)~~")
+ESCAPE_RE = re.compile(r"\\([\\`*_{}\[\]()#+\-.!|>~])")
+AUTOLINK_RE = re.compile(r"<(https?://[^>\s]+)>")
+TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$")
+LIST_ITEM_RE = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
+TASK_RE = re.compile(r"^\[([ xX])\]\s+(.*)$")
+CALLOUT_RE = re.compile(r"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|INFO)\]\s*(.*)$", re.I)
+FOOTNOTE_DEF_RE = re.compile(r"^\s*\[\^([^\]]+)\]:\s*(.*)$")
+FOOTNOTE_REF_RE = re.compile(r"\[\^([^\]\s]+)\]")
+FOOTNOTE_MARK_RE = re.compile(r"\x02fn(\d+)\x03")
+CALLOUT_TITLES = {
+    "note": "说明",
+    "info": "说明",
+    "tip": "提示",
+    "important": "重要",
+    "warning": "警告",
+    "caution": "注意",
+}
 
 
 def parse_frontmatter(raw: str) -> tuple[dict, str]:
@@ -120,14 +140,19 @@ def parse_frontmatter(raw: str) -> tuple[dict, str]:
     return meta, raw[m.end():]
 
 
+def _unescape_md(text: str) -> str:
+    return ESCAPE_RE.sub(lambda m: m.group(1), text)
+
+
 def strip_inline_markdown(text: str) -> str:
     text = IMAGE_RE.sub(r"\1", text)
     text = LINK_RE.sub(r"\1", text)
     text = INLINE_CODE_RE.sub(r"\1", text)
     text = BOLD_RE.sub(r"\2", text)
+    text = STRIKE_RE.sub(r"\1", text)
     text = ITALIC_RE.sub(r"\1", text)
     text = HTML_TAG_RE.sub("", text)
-    return text
+    return _unescape_md(text)
 
 
 def markdown_to_plain(md: str) -> str:
@@ -141,12 +166,16 @@ def markdown_to_plain(md: str) -> str:
         if in_fence:
             out.append(line)
             continue
-        if re.match(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$", line):
+        if TABLE_SEP_RE.match(line):
             continue  # table separator
         line = re.sub(r"^\s{0,3}#{1,6}\s+", "", line)
         line = re.sub(r"^\s{0,3}>\s?", "", line)
-        line = re.sub(r"^\s*(?:[-*+]|\d+\.)\s+", "", line)
-        line = line.replace("|", " ")
+        line = re.sub(r"^\s*\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION|INFO)\]\s*", "", line, flags=re.I)
+        line = re.sub(r"^\s*\[\^[^\]]+\]:\s*", "", line)
+        line = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line)
+        line = re.sub(r"^\[[ xX]\]\s+", "", line)
+        line = FOOTNOTE_REF_RE.sub("", line)
+        line = line.replace("\\|", "|").replace("|", " ")
         line = strip_inline_markdown(line)
         if line.strip():
             out.append(line.strip())
@@ -371,32 +400,276 @@ def index_content(
 # --------------------------------------------------------------------------- #
 # Highlighting / snippets
 # --------------------------------------------------------------------------- #
-def _inline_html(text: str) -> str:
-    """Escape HTML then apply a small, safe subset of inline markdown."""
-    t = html.escape(text)
-    t = INLINE_CODE_RE.sub(lambda m: f"<code>{m.group(1)}</code>", t)
-    # Images are not rendered yet: keep their alt text instead of leaking "![alt](url)".
-    t = IMAGE_RE.sub(lambda m: m.group(1) or "图片", t)
-    t = BOLD_RE.sub(r"<strong>\2</strong>", t)
-    t = ITALIC_RE.sub(r"<em>\1</em>", t)
-    t = LINK_RE.sub(lambda m: _link_html(m.group(1), m.group(2)), t)
-    return t
+def _split_dest(raw: str) -> tuple[str, str]:
+    raw = (raw or "").strip()
+    title = ""
+    if raw.startswith("<") and ">" in raw:
+        end = raw.find(">")
+        url = raw[1:end]
+        rest = raw[end + 1:].strip()
+    else:
+        m = re.match(r"(\S+)(?:\s+(.*))?$", raw, re.S)
+        if not m:
+            url, rest = raw, ""
+        else:
+            url = m.group(1)
+            rest = (m.group(2) or "").strip()
+    if len(rest) >= 2 and rest[0] in "\"'" and rest[-1] == rest[0]:
+        title = rest[1:-1]
+    return _unescape_md(url), _unescape_md(title)
 
 
 def _safe_href(url: str) -> bool:
     u = url.strip().lower()
-    return u.startswith(("http://", "https://", "#", "/", "./", "../")) or ":" not in u
+    return u.startswith(("http://", "https://", "mailto:", "#", "/", "./", "../")) or ":" not in u
 
 
-def _link_html(label: str, url: str) -> str:
-    if not _safe_href(url):
-        return label
-    return f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{label}</a>'
+def _title_attr(title: str) -> str:
+    return f' title="{html.escape(title, quote=True)}"' if title else ""
 
 
-def render_markdown(md: str) -> str:
-    """Minimal safe Markdown -> HTML renderer (headings, lists, code, quote, table, hr)."""
-    lines = md.splitlines()
+def _image_html(alt_raw: str, url: str, title: str, doc_path: str) -> str:
+    alt = _unescape_md(alt_raw).strip() or "图片"
+    alt_attr = html.escape(alt, quote=True)
+    tattr = _title_attr(title)
+    if assets.is_external_image_url(url):
+        src = "https:" + url if url.startswith("//") else url
+        return (
+            f'<img class="doc-image" src="{html.escape(src, quote=True)}" alt="{alt_attr}" '
+            f'loading="lazy" decoding="async" referrerpolicy="no-referrer"{tattr}>'
+        )
+    if assets.is_safe_data_image(url):
+        return (
+            f'<img class="doc-image" src="{html.escape(url, quote=True)}" alt="{alt_attr}" '
+            f'loading="lazy" decoding="async"{tattr}>'
+        )
+    rel = assets.normalize_image_path(doc_path, url)
+    if rel:
+        return (
+            f'<img class="doc-image" data-asset-path="{html.escape(rel, quote=True)}" alt="{alt_attr}" '
+            f'loading="lazy" decoding="async"{tattr}>'
+        )
+    return alt_attr
+
+
+def _emphasis_html(text: str, put) -> str:
+    t = ESCAPE_RE.sub(lambda m: put(html.escape(m.group(1))), text)
+    t = html.escape(t)
+    t = BOLD_RE.sub(r"<strong>\2</strong>", t)
+    t = STRIKE_RE.sub(r"<del>\1</del>", t)
+    t = ITALIC_RE.sub(r"<em>\1</em>", t)
+    return t
+
+
+def _render_link_html(label_html: str, url: str, title: str, doc_path: str) -> str:
+    tattr = _title_attr(title)
+    if url.startswith("#") and doc_path:
+        anchor = url[1:]
+        return (
+            f'<a class="doc-link" href="#" data-doc-path="{html.escape(doc_path, quote=True)}" '
+            f'data-doc-anchor="{html.escape(anchor, quote=True)}"{tattr}>{label_html}</a>'
+        )
+    doc_link = assets.normalize_doc_link_path(doc_path, url)
+    if doc_link:
+        rel, anchor = doc_link
+        attrs = f' class="doc-link" href="#" data-doc-path="{html.escape(rel, quote=True)}"'
+        if anchor:
+            attrs += f' data-doc-anchor="{html.escape(anchor, quote=True)}"'
+        return f"<a{attrs}{tattr}>{label_html}</a>"
+    if _safe_href(url):
+        if url.lower().startswith(("http://", "https://")):
+            return (
+                f'<a href="{html.escape(url, quote=True)}" target="_blank" '
+                f'rel="noopener noreferrer"{tattr}>{label_html}</a>'
+            )
+        return f'<a href="{html.escape(url, quote=True)}"{tattr}>{label_html}</a>'
+    return label_html
+
+
+def _inline_html(text: str, doc_path: str = "") -> str:
+    stash: list[str] = []
+
+    def put(markup: str) -> str:
+        idx = len(stash)
+        stash.append(markup)
+        return f"\x00{idx}\x00"
+
+    def autolink_repl(m: re.Match) -> str:
+        url = _unescape_md(m.group(1))
+        if _safe_href(url):
+            return put(
+                f'<a href="{html.escape(url, quote=True)}" target="_blank" '
+                f'rel="noopener noreferrer">{html.escape(url)}</a>'
+            )
+        return m.group(0)
+
+    t = AUTOLINK_RE.sub(autolink_repl, text)
+    t = INLINE_CODE_RE.sub(lambda m: put(f"<code>{html.escape(m.group(1))}</code>"), t)
+
+    def image_repl(m: re.Match) -> str:
+        url, title = _split_dest(m.group(2))
+        return put(_image_html(m.group(1), url, title, doc_path))
+
+    t = IMAGE_RE.sub(image_repl, t)
+
+    def link_repl(m: re.Match) -> str:
+        url, title = _split_dest(m.group(2))
+        label_html = _emphasis_html(m.group(1), put)
+        return put(_render_link_html(label_html, url, title, doc_path))
+
+    t = LINK_RE.sub(link_repl, t)
+    t = _emphasis_html(t, put)
+    for _ in range(12):
+        if "\x00" not in t:
+            break
+        t = re.sub(
+            r"\x00(\d+)\x00",
+            lambda m: stash[int(m.group(1))] if int(m.group(1)) < len(stash) else m.group(0),
+            t,
+        )
+    return t
+
+
+def _is_hr_line(line: str) -> bool:
+    return bool(re.match(r"^\s*([-*_])\s*(\1\s*){2,}$", line))
+
+
+def _split_table_row(row: str) -> list[str]:
+    r = row.strip()
+    if r.startswith("|"):
+        r = r[1:]
+    if r.endswith("|") and not r.endswith("\\|"):
+        r = r[:-1]
+    cells: list[str] = []
+    cur: list[str] = []
+    in_code = False
+    i = 0
+    while i < len(r):
+        ch = r[i]
+        if ch == "`":
+            in_code = not in_code
+            cur.append(ch)
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < len(r) and r[i + 1] == "|":
+            cur.append("\\|")
+            i += 2
+            continue
+        if ch == "|" and not in_code:
+            cells.append("".join(cur).strip())
+            cur = []
+            i += 1
+            continue
+        cur.append(ch)
+        i += 1
+    cells.append("".join(cur).strip())
+    return cells
+
+
+def _cell_align(sep_cell: str) -> str:
+    c = sep_cell.strip()
+    left = c.startswith(":")
+    right = c.endswith(":")
+    if left and right:
+        return "center"
+    if left:
+        return "left"
+    if right:
+        return "right"
+    return ""
+
+
+def _indent_width(ws: str) -> int:
+    return len(ws.expandtabs(4))
+
+
+def _is_block_start(lines: list[str], i: int) -> bool:
+    line = lines[i]
+    if not line.strip():
+        return True
+    if FENCE_RE.match(line) or HEADING_RE.match(line) or line.lstrip().startswith(">"):
+        return True
+    if LIST_ITEM_RE.match(line) or _is_hr_line(line):
+        return True
+    if "|" in line and i + 1 < len(lines) and TABLE_SEP_RE.match(lines[i + 1]):
+        return True
+    return False
+
+
+def _render_list(lines: list[str], i: int, doc_path: str, used_anchors: dict) -> tuple[str, int]:
+    n = len(lines)
+    first = LIST_ITEM_RE.match(lines[i])
+    assert first is not None
+    base_indent = _indent_width(first.group(1))
+    ordered = first.group(2)[0].isdigit()
+    items: list[str] = []
+    has_task = False
+    while i < n:
+        m = LIST_ITEM_RE.match(lines[i])
+        if not m:
+            break
+        indent = _indent_width(m.group(1))
+        if indent != base_indent:
+            break
+        if m.group(2)[0].isdigit() != ordered:
+            break
+        raw = m.group(3)
+        i += 1
+        task: bool | None = None
+        tm = TASK_RE.match(raw)
+        if tm:
+            task = tm.group(1).lower() == "x"
+            raw = tm.group(2)
+            has_task = True
+        text_parts = [raw.strip()] if raw.strip() else []
+        nested: list[str] = []
+        while i < n:
+            line = lines[i]
+            if not line.strip():
+                j = i + 1
+                while j < n and not lines[j].strip():
+                    j += 1
+                if j < n:
+                    nm = LIST_ITEM_RE.match(lines[j])
+                    if nm and _indent_width(nm.group(1)) > indent:
+                        i = j
+                        continue
+                    if nm and _indent_width(nm.group(1)) == indent:
+                        i = j
+                        break
+                    lead = _indent_width(re.match(r"^\s*", lines[j]).group(0))
+                    if lead > indent:
+                        i = j
+                        continue
+                break
+            nm = LIST_ITEM_RE.match(line)
+            if nm and _indent_width(nm.group(1)) > indent:
+                sub, i = _render_list(lines, i, doc_path, used_anchors)
+                nested.append(sub)
+                continue
+            if nm:
+                break
+            lead = _indent_width(re.match(r"^\s*", line).group(0))
+            if lead > indent:
+                text_parts.append(line.strip())
+                i += 1
+                continue
+            break
+        body = _inline_html(" ".join(p for p in text_parts if p), doc_path) if text_parts else ""
+        if task is not None:
+            checked = " checked" if task else ""
+            items.append(
+                f'<li class="task-item"><input type="checkbox" disabled{checked}>'
+                f'<span>{body}</span>{"".join(nested)}</li>'
+            )
+        else:
+            items.append(f'<li>{body}{"".join(nested)}</li>')
+    tag = "ol" if ordered else "ul"
+    cls = ' class="task-list"' if has_task else ""
+    return f'<{tag}{cls}>{"".join(items)}</{tag}>', i
+
+
+def _render_blocks(lines: list[str], doc_path: str, used_anchors: dict) -> str:
     out: list[str] = []
     i = 0
     n = len(lines)
@@ -404,24 +677,42 @@ def render_markdown(md: str) -> str:
         line = lines[i]
         if FENCE_RE.match(line):
             lang = line.strip().lstrip("`~").strip()
+            lang_clean = re.sub(r"[^A-Za-z0-9_+#.-]", "", lang)
             i += 1
             buf: list[str] = []
             while i < n and not FENCE_RE.match(lines[i]):
                 buf.append(lines[i])
                 i += 1
-            i += 1
-            cls = f' class="language-{html.escape(lang, quote=True)}"' if lang else ""
-            out.append(f"<pre><code{cls}>{html.escape(chr(10).join(buf))}</code></pre>")
+            if i < n:
+                i += 1
+            label = lang_clean or "text"
+            cls = f' class="language-{html.escape(lang_clean, quote=True)}"' if lang_clean else ""
+            out.append(
+                f'<div class="code-block" data-lang="{html.escape(label, quote=True)}">'
+                f'<div class="code-block-head"><span class="code-lang">{html.escape(label)}</span>'
+                f'<button class="code-copy" type="button" aria-label="复制代码">复制</button></div>'
+                f'<pre><code{cls}>{html.escape(chr(10).join(buf))}</code></pre></div>'
+            )
             continue
         m = HEADING_RE.match(line)
         if m:
             level = len(m.group(1))
             text = m.group(2)
-            anchor = slugify(strip_inline_markdown(text), i)
-            out.append(f'<h{level} id="sec-{html.escape(anchor, quote=True)}">{_inline_html(text)}</h{level}>')
+            plain = strip_inline_markdown(text).strip()
+            if plain:
+                anchor = slugify(plain, 0)
+                if level in (2, 3):
+                    cnt = used_anchors.get(anchor, 0)
+                    used_anchors[anchor] = cnt + 1
+                    if cnt:
+                        anchor = f"{anchor}-{cnt}"
+                out.append(
+                    f'<h{level} id="sec-{html.escape(anchor, quote=True)}">'
+                    f"{_inline_html(text, doc_path)}</h{level}>"
+                )
             i += 1
             continue
-        if re.match(r"^\s*([-*_])\s*(\1\s*){2,}$", line):
+        if _is_hr_line(line):
             out.append("<hr>")
             i += 1
             continue
@@ -430,49 +721,159 @@ def render_markdown(md: str) -> str:
             while i < n and lines[i].lstrip().startswith(">"):
                 buf.append(re.sub(r"^\s*>\s?", "", lines[i]))
                 i += 1
-            out.append(f"<blockquote>{render_markdown(chr(10).join(buf))}</blockquote>")
+            first_stripped = buf[0].strip() if buf else ""
+            cm = CALLOUT_RE.match(first_stripped)
+            if cm:
+                kind = cm.group(1).lower()
+                first_rest = cm.group(2).strip()
+                rest: list[str] = []
+                rest.extend(buf[1:])
+                inner = _render_blocks(rest, doc_path, used_anchors)
+                title = first_rest or CALLOUT_TITLES.get(kind, "说明")
+                out.append(
+                    f'<div class="callout callout-{kind}" role="note">'
+                    f'<div class="callout-title">{html.escape(title)}</div>'
+                    f'<div class="callout-body">{inner}</div></div>'
+                )
+            else:
+                out.append(f"<blockquote>{_render_blocks(buf, doc_path, used_anchors)}</blockquote>")
             continue
-        # table
-        if "|" in line and i + 1 < n and re.match(r"^\s*\|?\s*:?-{2,}", lines[i + 1]):
-            def cells(row: str) -> list[str]:
-                row = row.strip()
-                if row.startswith("|"):
-                    row = row[1:]
-                if row.endswith("|"):
-                    row = row[:-1]
-                return [c.strip() for c in row.split("|")]
-
-            header = cells(line)
+        if "|" in line and i + 1 < n and TABLE_SEP_RE.match(lines[i + 1]):
+            header = _split_table_row(line)
+            aligns = [_cell_align(c) for c in _split_table_row(lines[i + 1])]
             i += 2
             rows: list[list[str]] = []
             while i < n and "|" in lines[i] and lines[i].strip():
-                rows.append(cells(lines[i]))
+                rows.append(_split_table_row(lines[i]))
                 i += 1
-            th = "".join(f"<th>{_inline_html(c)}</th>" for c in header)
-            body = "".join("<tr>" + "".join(f"<td>{_inline_html(c)}</td>" for c in r) + "</tr>" for r in rows)
-            out.append(f"<div class=\"table-wrap\"><table><thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>")
+
+            def cell_tag(tag: str, content: str, idx: int) -> str:
+                al = aligns[idx] if idx < len(aligns) else ""
+                style = f' style="text-align:{al}"' if al else ""
+                return f"<{tag}{style}>{_inline_html(content, doc_path)}</{tag}>"
+
+            th = "".join(cell_tag("th", c, idx) for idx, c in enumerate(header))
+            body = "".join(
+                "<tr>" + "".join(cell_tag("td", c, idx) for idx, c in enumerate(r)) + "</tr>"
+                for r in rows
+            )
+            out.append(
+                f'<div class="table-wrap"><table><thead><tr>{th}</tr></thead>'
+                f"<tbody>{body}</tbody></table></div>"
+            )
             continue
-        if re.match(r"^\s*([-*+]|\d+\.)\s+", line):
-            ordered = bool(re.match(r"^\s*\d+\.\s+", line))
-            pattern = r"^\s*\d+\.\s+" if ordered else r"^\s*[-*+]\s+"
-            items: list[str] = []
-            while i < n and re.match(pattern, lines[i]):
-                items.append(re.sub(pattern, "", lines[i]))
-                i += 1
-            tag = "ol" if ordered else "ul"
-            out.append(f"<{tag}>" + "".join(f"<li>{_inline_html(it)}</li>" for it in items) + f"</{tag}>")
+        if LIST_ITEM_RE.match(line):
+            html_list, i = _render_list(lines, i, doc_path, used_anchors)
+            out.append(html_list)
             continue
         if not line.strip():
             i += 1
             continue
         buf = [line.strip()]
         i += 1
-        while i < n and lines[i].strip() and not HEADING_RE.match(lines[i]) and not FENCE_RE.match(lines[i]) \
-                and not re.match(r"^\s*([-*+]|\d+\.)\s+", lines[i]) and not lines[i].lstrip().startswith(">"):
+        while i < n and not _is_block_start(lines, i):
             buf.append(lines[i].strip())
             i += 1
-        out.append(f"<p>{_inline_html(' '.join(buf))}</p>")
+        out.append(f"<p>{_inline_html(' '.join(buf), doc_path)}</p>")
     return "\n".join(out)
+
+
+def _extract_footnotes(md: str) -> tuple[list[str], dict[str, str]]:
+    lines = md.splitlines()
+    kept: list[str] = []
+    defs: dict[str, str] = {}
+    in_fence = False
+    i = 0
+    n = len(lines)
+    while i < n:
+        line = lines[i]
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+            kept.append(line)
+            i += 1
+            continue
+        if not in_fence:
+            m = FOOTNOTE_DEF_RE.match(line)
+            if m:
+                fid = m.group(1).strip()
+                text = m.group(2).strip()
+                i += 1
+                cont: list[str] = []
+                while i < n and lines[i].strip() and (lines[i].startswith("    ") or lines[i].startswith("\t")):
+                    cont.append(lines[i].strip())
+                    i += 1
+                if cont:
+                    text = f"{text} {' '.join(cont)}".strip()
+                if fid:
+                    defs[fid] = text
+                continue
+        kept.append(line)
+        i += 1
+    return kept, defs
+
+
+def _replace_footnote_refs(lines: list[str], defs: dict[str, str]) -> tuple[list[str], list[str], dict[str, int]]:
+    order: list[str] = []
+    num: dict[str, int] = {}
+
+    def repl(m: re.Match) -> str:
+        fid = m.group(1)
+        if fid not in defs:
+            return m.group(0)
+        if fid not in num:
+            num[fid] = len(order) + 1
+            order.append(fid)
+        return f"\x02fn{num[fid]}\x03"
+
+    out: list[str] = []
+    in_fence = False
+    for line in lines:
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if in_fence:
+            out.append(line)
+            continue
+        parts = line.split("`")
+        for idx in range(0, len(parts), 2):
+            parts[idx] = FOOTNOTE_REF_RE.sub(repl, parts[idx])
+        out.append("`".join(parts))
+    return out, order, num
+
+
+def render_markdown(md: str, doc_path: str = "") -> str:
+    """Safe Markdown -> HTML with images, nested/task lists, callouts and footnotes."""
+    lines, defs = _extract_footnotes(md)
+    if defs:
+        lines, order, num = _replace_footnote_refs(lines, defs)
+    else:
+        order, num = [], {}
+    body_html = _render_blocks(lines, doc_path, {})
+    if order:
+        body_html = FOOTNOTE_MARK_RE.sub(
+            lambda m: (
+                f'<sup class="footnote-ref"><a href="#fn-{m.group(1)}" '
+                f'id="fnref-{m.group(1)}">[{m.group(1)}]</a></sup>'
+            ),
+            body_html,
+        )
+        items: list[str] = []
+        for fid in order:
+            n = num[fid]
+            def_text = re.sub(r"\s+", " ", defs.get(fid, "")).strip()
+            inline = _inline_html(def_text, doc_path)
+            items.append(
+                f'<li id="fn-{n}"><p>{inline} '
+                f'<a href="#fnref-{n}" class="footnote-backref" aria-label="返回正文">↩</a></p></li>'
+            )
+        fn_html = (
+            '<section class="footnotes" aria-label="脚注"><hr><ol>'
+            + "".join(items)
+            + "</ol></section>"
+        )
+        body_html = f"{body_html}\n{fn_html}" if body_html else fn_html
+    return body_html
 
 
 def _find_all(haystack: str, needle: str) -> list[tuple[int, int]]:
@@ -683,7 +1084,7 @@ def get_doc(conn: sqlite3.Connection, path: str) -> dict | None:
         "description": row["description"],
         "category": row["category"],
         "updated": row["updated"],
-        "html": render_markdown(row["body"]),
+        "html": render_markdown(row["body"], row["path"]),
         "toc": toc,
     }
 

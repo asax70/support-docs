@@ -5,7 +5,7 @@ category: 开发者
 updated: 2026-12-20
 ---
 
-每个数据库对应一个 GitHub 项目（内容仓库），只需要放 Markdown 文档和文档引用的资源文件。不要把客户端代码、构建产物和私钥放进去。当前原型会把图片打包下载，但正文渲染暂不显示图片，只保留图片的替代文本；抓取 Google 文档时图片也以占位文本保留。
+每个数据库对应一个 GitHub 项目（内容仓库），只需要放 Markdown 文档和文档引用的资源文件。不要把客户端代码、构建产物和私钥放进去。正文中的本地图片会从内容目录按需读取并在阅读页显示（支持点击灯箱预览），外部图片按原地址懒加载；抓取 Google 文档时内嵌图片仍以 `*[图片]*` 占位文本保留。
 
 ## 目录结构
 
@@ -30,11 +30,23 @@ Android 工程位于 `src-tauri/gen/android/`，由 `tauri android init` 生成�
 
 推荐每个文件的 frontmatter 至少包含 `title`、`description`、`category`、`updated` 四个字段。文件名使用小写英文和连字符，方便在 URL 和索引里定位。
 
+## 渲染与内容校验
+
+正文由 Rust 与 Python 两端使用同一套规则渲染为安全 HTML：支持基础 Markdown、表格列对齐、嵌套列表、任务列表、提示块（`[!NOTE]` 等）、脚注、文档间相对链接，以及代码块语言标签与前端语法高亮。本地图片使用相对路径引用，由 `/api/asset?library=<id>&path=<相对路径>` 按需读取（仅允许当前数据库 `content/` 目录内的图片，单文件上限 25 MB），不会写入索引。
+
+仓库提供 `validate.py` 做发布前自检：检查注册表、frontmatter 推荐字段、本地图片引用是否存在且路径合法、文档间链接目标等。它目前输出错误和警告，不会修改文件：
+
+```bash
+python validate.py
+python validate.py --json
+```
+
 ## 打包发布
 
 仓库内置的 GitHub Actions 工作流会在推送到 `main` 或手动运行 `workflow_dispatch` 时运行：
 
 ```bash
+python validate.py --content libraries/<library-id>/content
 python pack.py --content libraries/<library-id>/content --out dist
 ```
 
@@ -66,6 +78,6 @@ https://docs.google.com/document/d/<文档ID>/export?format=md
 
 ## 版本号规则
 
-`contentVersion` 建议使用日期加序号或内容标识，例如 `2026.12.20-support-docs-8`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。
+`contentVersion` 建议使用日期加序号或内容标识，例如 `2026.12.20-support-docs-10`，每次发布必须递增。客户端先比较版本号是否相等；版本号相同时还会校验本地文件列表和哈希是否与 manifest 一致，不需要解析版本号大小。
 
 如果 manifest 结构发生不兼容变化，要提升 `schemaVersion`。旧客户端遇到不认识的 `schemaVersion` 会拒绝更新并提示升级应用。

@@ -14,6 +14,7 @@ Run:
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import mimetypes
 import os
@@ -24,6 +25,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import assets
 import gdocs_client
 import search_core
 import sync as syncer
@@ -467,6 +469,27 @@ class Handler(BaseHTTPRequestHandler):
             if not doc:
                 return self._error(404, "document not found")
             return self._json(200, {"ok": True, "library": lib["id"], **doc})
+
+        if path == "/api/asset":
+            lib = self._library(qs)
+            rel = (qs.get("path") or [""])[0]
+            if not rel:
+                return self._error(400, "missing path")
+            try:
+                mime, data = assets.load_asset(Path(lib["content"]), rel)
+            except assets.AssetError as e:
+                return self._error(400, str(e))
+            return self._json(
+                200,
+                {
+                    "ok": True,
+                    "library": lib["id"],
+                    "path": rel,
+                    "mime": mime,
+                    "size": len(data),
+                    "base64": base64.b64encode(data).decode("ascii"),
+                },
+            )
 
         if path == "/api/search":
             lib = self._library(qs)

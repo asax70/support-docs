@@ -57,6 +57,10 @@
   const themeMenu = document.getElementById('theme-menu');
   const rightSidebar = document.getElementById('right-sidebar');
   const tocNav = document.getElementById('toc-nav');
+  const lightbox = document.getElementById('image-lightbox');
+  const lightboxImg = document.getElementById('lightbox-img');
+  const lightboxCaption = document.getElementById('lightbox-caption');
+  const lightboxClose = document.getElementById('lightbox-close');
   const toastEl = document.getElementById('toast');
 
   const CATEGORY_ORDER = ['入门', '开发者', '未分类'];
@@ -170,6 +174,245 @@
     let h = '#/doc/' + encodeURIComponent(path);
     if (anchor) h += '?a=' + encodeURIComponent(anchor);
     return h;
+  }
+
+  /* ---------------- rich content: images, lightbox, code blocks ---------------- */
+  const assetCache = new Map();
+
+  function openLightbox(img) {
+    if (!lightbox || !img || !img.src) return;
+    lightboxImg.src = img.src;
+    lightboxImg.alt = img.alt || '';
+    const caption = img.getAttribute('title') || img.alt || '';
+    lightboxCaption.textContent = caption;
+    lightboxCaption.hidden = !caption;
+    if (typeof lightbox.showModal === 'function') {
+      if (!lightbox.open) lightbox.showModal();
+    } else {
+      lightbox.setAttribute('open', '');
+    }
+  }
+
+  function closeLightbox() {
+    if (!lightbox || !lightbox.open) return;
+    if (typeof lightbox.close === 'function') lightbox.close();
+    else lightbox.removeAttribute('open');
+    lightboxImg.removeAttribute('src');
+  }
+
+  function hydrateDocMedia(article, seq) {
+    if (!article) return;
+    article.querySelectorAll('img.doc-image').forEach((img) => {
+      const rel = img.dataset.assetPath;
+      if (!rel) {
+        img.addEventListener('error', () => img.classList.add('asset-error'), { once: true });
+        return;
+      }
+      const cacheKey = `${state.library}\u0000${rel}`;
+      const apply = (dataUrl) => {
+        if (seq !== state.docSeq || !img.isConnected) return;
+        img.src = dataUrl;
+        img.classList.add('asset-loaded');
+      };
+      if (assetCache.has(cacheKey)) {
+        apply(assetCache.get(cacheKey));
+        return;
+      }
+      api(withLibrary('/api/asset?path=' + encodeURIComponent(rel))).then((data) => {
+        if (!data || !data.base64 || !data.mime || !/^image\//i.test(data.mime)) {
+          throw new Error('资源格式不支持');
+        }
+        const dataUrl = `data:${data.mime};base64,${data.base64}`;
+        assetCache.set(cacheKey, dataUrl);
+        apply(dataUrl);
+      }).catch((err) => {
+        if (seq !== state.docSeq || !img.isConnected) return;
+        img.classList.add('asset-error');
+        img.title = (err && err.message) || '图片加载失败';
+      });
+    });
+  }
+
+  const CODE_KEYWORDS = {
+    python: 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case'.split(' '),
+    js: 'async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield true false null undefined'.split(' '),
+    rust: 'as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while'.split(' '),
+    json: ['true', 'false', 'null'],
+    bash: 'if then else elif fi for while do done case esac function in return local export readonly set unset echo cd source'.split(' '),
+    sql: 'select from where and or not null is in like between join left right inner outer on group by order limit offset insert into values update set delete create table index view as distinct union all'.split(' '),
+    c: 'auto bool break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while class namespace template typename public private protected virtual override new delete nullptr true false'.split(' '),
+    java: 'abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for if implements import instanceof int interface long native new null package private protected public return short static super switch synchronized this throw throws transient try void volatile while true false'.split(' '),
+    go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil'.split(' '),
+    yaml: ['true', 'false', 'null', 'yes', 'no', 'on', 'off'],
+    toml: ['true', 'false'],
+    css: ['important', 'inherit', 'initial', 'unset', 'none', 'auto', 'block', 'flex', 'grid', 'inline', 'absolute', 'relative', 'fixed', 'sticky'],
+  };
+
+  const HIGHLIGHT_ALIASES = {
+    py: 'python', python: 'python', python3: 'python',
+    js: 'js', javascript: 'js', jsx: 'js', ts: 'js', tsx: 'js', typescript: 'js', mjs: 'js', cjs: 'js',
+    rs: 'rust', rust: 'rust', json: 'json', jsonc: 'json',
+    sh: 'bash', bash: 'bash', shell: 'bash', zsh: 'bash', console: 'bash',
+    sql: 'sql', mysql: 'sql', postgres: 'sql', postgresql: 'sql', sqlite: 'sql',
+    c: 'c', h: 'c', cpp: 'c', 'c++': 'c', cc: 'c', hpp: 'c', cs: 'c', csharp: 'c',
+    java: 'java', kotlin: 'java', kt: 'java', swift: 'java', scala: 'java',
+    go: 'go', golang: 'go', yaml: 'yaml', yml: 'yaml', toml: 'toml',
+    css: 'css', scss: 'css', less: 'css',
+    html: 'markup', xml: 'markup', svg: 'markup', vue: 'markup',
+    md: 'markdown', markdown: 'markdown',
+  };
+
+  const HIGHLIGHT_SPECS = {
+    python: { comment: '#[^\\n]*', strings: '"""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'', numbers: '\\b(?:0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?)\\b' },
+    js: { comment: '//[^\\n]*|/\\*[\\s\\S]*?\\*/', strings: '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`', numbers: '\\b(?:0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?)\\b' },
+    rust: { comment: '//[^\\n]*|/\\*[\\s\\S]*?\\*/', strings: '"(?:\\\\.|[^"\\\\])*"', numbers: '\\b(?:0x[0-9a-fA-F_]+|\\d[\\d_]*(?:\\.\\d+)?)\\b' },
+    json: { strings: '"(?:\\\\.|[^"\\\\\\n])*"', numbers: '\\b-?(?:0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b' },
+    bash: { comment: '#[^\\n]*', strings: '"(?:\\\\.|[^"\\\\\\n])*"|\'[^\'\\n]*\'', numbers: '\\b\\d+\\b' },
+    sql: { comment: '--[^\\n]*|/\\*[\\s\\S]*?\\*/', strings: '\'(?:\'\'|[^\'\\n])*\'|"(?:\\.|[^"\\n])*"', numbers: '\\b\\d+(?:\\.\\d+)?\\b', caseInsensitive: true },
+    c: { comment: '//[^\\n]*|/\\*[\\s\\S]*?\\*/', strings: '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'', numbers: '\\b(?:0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?)\\b' },
+    java: { comment: '//[^\\n]*|/\\*[\\s\\S]*?\\*/', strings: '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'', numbers: '\\b(?:0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?)\\b' },
+    go: { comment: '//[^\\n]*|/\\*[\\s\\S]*?\\*/', strings: '"(?:\\\\.|[^"\\\\\\n])*"|`[^`]*`', numbers: '\\b(?:0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?)\\b' },
+    yaml: { comment: '#[^\\n]*', strings: '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:[^\'\\n]|\'\')*\'', numbers: '\\b\\d+(?:\\.\\d+)?\\b' },
+    toml: { comment: '#[^\\n]*', strings: '"[^"\\n]*"|\'[^\'\\n]*\'', numbers: '\\b\\d+(?:\\.\\d+)?\\b' },
+    css: { comment: '/\\*[\\s\\S]*?\\*/', strings: '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'', numbers: '\\b\\d+(?:\\.\\d+)?(?:px|rem|em|%|s|ms|vh|vw|deg)?\\b' },
+    markup: { comment: '<!--[\\s\\S]*?-->', tags: '</?[A-Za-z][\\w:-]*|/?>', strings: '"[^"]*"|\'[^\']*\'' },
+    markdown: { headings: '^#{1,6}[^\\n]*$', inlineCode: '`[^`\\n]+`' },
+  };
+
+  const HIGHLIGHT_CACHE = new Map();
+
+  function buildHighlighter(group) {
+    if (HIGHLIGHT_CACHE.has(group)) return HIGHLIGHT_CACHE.get(group);
+    const spec = HIGHLIGHT_SPECS[group];
+    if (!spec) { HIGHLIGHT_CACHE.set(group, null); return null; }
+    const parts = [];
+    const classes = [];
+    const add = (pattern, cls) => { parts.push('(' + pattern + ')'); classes.push(cls); };
+    if (spec.comment) add(spec.comment, 'tok-com');
+    if (spec.headings) add(spec.headings, 'tok-type');
+    if (spec.tags) add(spec.tags, 'tok-tag');
+    if (spec.strings) add(spec.strings, 'tok-str');
+    if (spec.inlineCode) add(spec.inlineCode, 'tok-str');
+    if (spec.numbers) add(spec.numbers, 'tok-num');
+    const kws = CODE_KEYWORDS[group];
+    if (kws && kws.length) {
+      const sorted = [...new Set(kws)].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      add('\\b(?:' + sorted.join('|') + ')\\b', 'tok-kw');
+    }
+    if (!parts.length) { HIGHLIGHT_CACHE.set(group, null); return null; }
+    const flags = 'g' + (spec.caseInsensitive ? 'i' : '') + (spec.headings ? 'm' : '');
+    const compiled = { regex: new RegExp(parts.join('|'), flags), classes };
+    HIGHLIGHT_CACHE.set(group, compiled);
+    return compiled;
+  }
+
+  function enhanceCodeBlocks(article) {
+    if (!article) return;
+    article.querySelectorAll('.code-block pre code').forEach((codeEl) => {
+      if (codeEl.dataset.highlighted === '1') return;
+      const cls = codeEl.className || '';
+      const m = cls.match(/language-([A-Za-z0-9_+#.-]+)/);
+      const rawLang = m ? m[1].toLowerCase() : '';
+      const group = HIGHLIGHT_ALIASES[rawLang] || '';
+      const compiled = group ? buildHighlighter(group) : null;
+      if (!compiled) { codeEl.dataset.highlighted = '1'; return; }
+      const raw = codeEl.textContent || '';
+      let out = '';
+      let last = 0;
+      compiled.regex.lastIndex = 0;
+      for (const match of raw.matchAll(compiled.regex)) {
+        if (!match[0]) { compiled.regex.lastIndex++; continue; }
+        out += esc(raw.slice(last, match.index));
+        let clsName = 'tok-text';
+        for (let i = 0; i < compiled.classes.length; i++) {
+          if (match[i + 1] !== undefined) { clsName = compiled.classes[i]; break; }
+        }
+        out += `<span class="${clsName}">${esc(match[0])}</span>`;
+        last = match.index + match[0].length;
+      }
+      out += esc(raw.slice(last));
+      codeEl.innerHTML = out;
+      codeEl.dataset.highlighted = '1';
+    });
+  }
+
+  function legacyCopyText(text) {
+    const active = document.activeElement;
+    const sx = window.scrollX, sy = window.scrollY;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    let ok = false;
+    try {
+      ta.focus({ preventScroll: true });
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      ok = document.execCommand('copy');
+    } catch (_) { ok = false; }
+    ta.remove();
+    if (active && typeof active.focus === 'function') {
+      try { active.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+    }
+    window.scrollTo(sx, sy);
+    return ok;
+  }
+
+  async function copyCodeBlock(btn) {
+    const wrap = btn.closest('.code-block');
+    const codeEl = wrap && wrap.querySelector('pre code');
+    if (!codeEl) return;
+    const text = codeEl.textContent || '';
+    // 先同步走 execCommand，确保仍在点击手势内：Android WebView / 非安全上下文没有 Clipboard API 时也能复制。
+    let ok = legacyCopyText(text);
+    if (!ok && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await Promise.race([
+          navigator.clipboard.writeText(text),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('clipboard timeout')), 1500)),
+        ]);
+        ok = true;
+      } catch (_) { ok = false; }
+    }
+    const old = btn.textContent;
+    btn.textContent = ok ? '已复制' : '复制失败';
+    btn.classList.toggle('copied', ok);
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      btn.textContent = old;
+      btn.classList.remove('copied');
+    }, 1600);
+  }
+
+  app.addEventListener('click', (e) => {
+    const docLink = e.target.closest('a.doc-link');
+    if (docLink) {
+      e.preventDefault();
+      const targetPath = docLink.dataset.docPath;
+      if (targetPath) location.hash = docHref(targetPath, docLink.dataset.docAnchor || '');
+      return;
+    }
+    const copyBtn = e.target.closest('.code-copy');
+    if (copyBtn) {
+      copyCodeBlock(copyBtn);
+      return;
+    }
+    const img = e.target.closest('img.doc-image');
+    if (img && img.src) openLightbox(img);
+  });
+
+  if (lightbox) {
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox || e.target.closest('#lightbox-close')) closeLightbox();
+    });
+    lightbox.addEventListener('close', () => {
+      lightboxImg.removeAttribute('src');
+    });
+    if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
   }
 
   function sortedCategories(docs) {
@@ -1104,6 +1347,9 @@
           <div class="doc-meta">${metaBits.map((s) => `<span>${esc(s)}</span>`).join('')}</div>
         </header>
         <article class="doc-body">${doc.html}</article>`;
+      const article = app.querySelector('.doc-body');
+      enhanceCodeBlocks(article);
+      hydrateDocMedia(article, seq);
       renderToc(doc.toc);
       window.scrollTo(0, 0);
       if (anchor) {

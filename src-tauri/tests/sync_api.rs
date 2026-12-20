@@ -330,6 +330,8 @@ fn android_first_run_seed_provides_default_library() {
     assert!(td.join("dist").join("docs.db").is_file());
     let content = td.join("libraries").join("local-docs").join("content");
     assert!(content.join("入门").join("getting-started.md").is_file());
+    assert!(content.join("入门").join("writing.md").is_file());
+    assert!(content.join("assets").join("rendering-pipeline.svg").is_file());
     assert!(content.join(".content-version").is_file());
 
     let state = AppState::new(td.clone());
@@ -338,7 +340,7 @@ fn android_first_run_seed_provides_default_library() {
     assert_ok(&libs);
     assert_eq!(libs["libraries"].as_array().unwrap().len(), 1);
     assert_eq!(libs["libraries"][0]["id"], "local-docs");
-    assert_eq!(libs["libraries"][0]["docs"], 6);
+    assert_eq!(libs["libraries"][0]["docs"], 7);
     assert_eq!(libs["libraries"][0]["indexOrigin"], "prebuilt");
 
     let search = api::handle(&state, "GET", "/api/search?library=local-docs&q=便携版&limit=10", None);

@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Map, Value};
 
-use crate::render::{highlight_html, parse_document, render_markdown};
+use crate::render::{highlight_html, parse_document, render_markdown_for};
 use crate::tokenizer::{is_cjk, tokenize, TOKENIZER_VERSION};
 
 pub const SCHEMA: &str = r#"
@@ -561,7 +561,7 @@ pub fn get_doc(conn: &Connection, path: &str) -> Result<Option<Value>> {
     map.insert("description".into(), json!(description));
     map.insert("category".into(), json!(category));
     map.insert("updated".into(), json!(updated));
-    map.insert("html".into(), json!(render_markdown(&body)));
+    map.insert("html".into(), json!(render_markdown_for(&body, &path)));
     map.insert("toc".into(), Value::Array(toc));
     Ok(Some(Value::Object(map)))
 }

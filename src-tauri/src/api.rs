@@ -4,8 +4,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{anyhow, bail, Context, Result};
+use base64::engine::general_purpose::STANDARD as B64;
+use base64::Engine as _;
 use serde_json::{json, Map, Value};
 
+use crate::assets;
 use crate::index::{self, connect};
 use crate::sync;
 
@@ -661,6 +664,22 @@ fn api_get(state: &AppState, path: &str, qs: &HashMap<String, String>) -> Result
             out.insert("ok".into(), json!(true));
             out.insert("library".into(), json!(lib.id));
             Ok(Value::Object(out))
+        }
+        "/api/asset" => {
+            let lib = library_from_query(state, qs, None)?;
+            let rel = qs.get("path").map(|s| s.as_str()).unwrap_or("");
+            if rel.is_empty() {
+                bail!("missing path");
+            }
+            let (mime, bytes) = assets::load_asset(&lib.content, rel).map_err(|e| anyhow!(e))?;
+            Ok(json!({
+                "ok": true,
+                "library": lib.id,
+                "path": rel,
+                "mime": mime,
+                "size": bytes.len(),
+                "base64": B64.encode(&bytes)
+            }))
         }
         "/api/search" => {
             let lib = library_from_query(state, qs, None)?;

@@ -13,8 +13,8 @@
     "category": "开发者",
     "updated": "2026-12-20"
   },
-  "plain": "搜索与渲染测试 前言支持 加粗、下划线、斜体、inline code 与 安全链接。 危险链接：恶意) 和图片 示意图 以及 。 中文搜索 搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。 def hello(): print(\"<b>not html</b>\") 表格与列表 名称 说明 中文 搜索 single code 第一项 第二项 加粗 有序一 有序二 引用段落 第二行 斜体 --- 重复标题 第一段重复标题的内容。 重复标题 第二段重复标题的内容。 更深标题 H4 不拆分小节。",
-  "render": "<h1 id=\"sec-搜索与渲染测试\">搜索与渲染测试</h1>\n<p>前言支持 <strong>加粗</strong>、<strong>下划线</strong>、<em>斜体</em>、<code>inline code</code> 与 <a href=\"https://example.com/a?x=1&amp;amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">安全链接</a>。</p>\n<p>危险链接：恶意) 和图片 示意图 以及 图片。</p>\n<h2 id=\"sec-中文搜索\">中文搜索</h2>\n<p>搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。</p>\n<pre><code class=\"language-python\">def hello():\n    print(&quot;&lt;b&gt;not html&lt;/b&gt;&quot;)</code></pre>\n<h3 id=\"sec-表格与列表\">表格与列表</h3>\n<div class=\"table-wrap\"><table><thead><tr><th>名称</th><th>说明</th></tr></thead><tbody><tr><td>中文</td><td><strong>搜索</strong></td></tr><tr><td>single</td><td><code>code</code></td></tr></tbody></table></div>\n<ul><li>第一项</li><li>第二项 <strong>加粗</strong></li></ul>\n<ol><li>有序一</li><li>有序二</li></ol>\n<blockquote><p>引用段落 第二行 <em>斜体</em></p></blockquote>\n<hr>\n<h2 id=\"sec-重复标题\">重复标题</h2>\n<p>第一段重复标题的内容。</p>\n<h2 id=\"sec-重复标题\">重复标题</h2>\n<p>第二段重复标题的内容。</p>\n<h4 id=\"sec-更深标题\">更深标题</h4>\n<p>H4 不拆分小节。</p>",
+  "plain": "搜索与渲染测试 前言支持 加粗、下划线、斜体、inline code 与 安全链接。 危险链接：恶意 和图片 示意图 以及 。 中文搜索 搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。 def hello(): print(\"<b>not html</b>\") 表格与列表 名称 说明 中文 搜索 single code 第一项 第二项 加粗 有序一 有序二 引用段落 第二行 斜体 --- 重复标题 第一段重复标题的内容。 重复标题 第二段重复标题的内容。 更深标题 H4 不拆分小节。",
+  "render": "<h1 id=\"sec-搜索与渲染测试\">搜索与渲染测试</h1>\n<p>前言支持 <strong>加粗</strong>、<strong>下划线</strong>、<em>斜体</em>、<code>inline code</code> 与 <a href=\"https://example.com/a?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">安全链接</a>。</p>\n<p>危险链接：恶意 和图片 <img class=\"doc-image\" src=\"https://example.com/a.png\" alt=\"示意图\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\"> 以及 <img class=\"doc-image\" data-asset-path=\"empty.png\" alt=\"图片\" loading=\"lazy\" decoding=\"async\">。</p>\n<h2 id=\"sec-中文搜索\">中文搜索</h2>\n<p>搜索中文时使用二元组分词。搜索 single 与 SearchTest 都能找到本文。</p>\n<div class=\"code-block\" data-lang=\"python\"><div class=\"code-block-head\"><span class=\"code-lang\">python</span><button class=\"code-copy\" type=\"button\" aria-label=\"复制代码\">复制</button></div><pre><code class=\"language-python\">def hello():\n    print(&quot;&lt;b&gt;not html&lt;/b&gt;&quot;)</code></pre></div>\n<h3 id=\"sec-表格与列表\">表格与列表</h3>\n<div class=\"table-wrap\"><table><thead><tr><th>名称</th><th>说明</th></tr></thead><tbody><tr><td>中文</td><td><strong>搜索</strong></td></tr><tr><td>single</td><td><code>code</code></td></tr></tbody></table></div>\n<ul><li>第一项</li><li>第二项 <strong>加粗</strong></li></ul>\n<ol><li>有序一</li><li>有序二</li></ol>\n<blockquote><p>引用段落 第二行 <em>斜体</em></p></blockquote>\n<hr>\n<h2 id=\"sec-重复标题\">重复标题</h2>\n<p>第一段重复标题的内容。</p>\n<h2 id=\"sec-重复标题-1\">重复标题</h2>\n<p>第二段重复标题的内容。</p>\n<h4 id=\"sec-更深标题\">更深标题</h4>\n<p>H4 不拆分小节。</p>",
   "parsed": {
     "path": "sample.md",
     "title": "搜索与渲染测试",
@@ -28,7 +28,7 @@
         "heading": "",
         "level": 0,
         "ordinal": 0,
-        "text": "前言支持 加粗、下划线、斜体、inline code 与 安全链接。 危险链接：恶意) 和图片 示意图 以及 。",
+        "text": "前言支持 加粗、下划线、斜体、inline code 与 安全链接。 危险链接：恶意 和图片 示意图 以及 。",
         "title_tokens": "搜索 索与 与渲 渲染 染测 测试",
         "heading_tokens": "",
         "body_tokens": "前言 言支 支持 加粗 下划 划线 斜体 inline code 与 安全 全链 链接 危险 险链 链接 恶意 和图 图片 示意 意图 以及"
