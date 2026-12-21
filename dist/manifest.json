@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "2026.12.22-support-docs-12",
-  "generatedAt": "2026-12-21T17:00:45Z",
+  "contentVersion": "2026.12.22-support-docs-13",
+  "generatedAt": "2026-12-21T18:13:26Z",
   "bundle": {
     "file": "docs-bundle.zip",
-    "sha256": "9a1019590fed41720cee750648c8750b7108e766c566ca97ddea38a6710d9b48",
-    "size": 18356
+    "sha256": "9a596f107bed91dbc55911dfd212daece32494ec5a2d5a838213006e2ee92cc1",
+    "size": 18413
   },
   "index": {
     "schemaVersion": 1,
     "file": "docs.db",
-    "sha256": "485bda620c6e5ec09443dcb002c60d487cbda9e27bf8472199164f3ed547923d",
+    "sha256": "40a11e92f4617e31fd89da731c677dca784874a42bffa46c927f716bc934d9c9",
     "size": 237568,
     "tokenizer": "cjk-bigram-v1",
-    "contentVersion": "2026.12.22-support-docs-12",
+    "contentVersion": "2026.12.22-support-docs-13",
     "docs": 7,
     "sections": 49
   },
@@ -39,8 +39,8 @@
     },
     {
       "path": "入门/getting-started.md",
-      "sha256": "90d716c1249707cdceed1d039153382d6b9825b4f9985e5bbff88b0fb33adc46",
-      "size": 8582,
+      "sha256": "9da8235869c67e8edd2580e8eba6586165ccde43eb8e705f84d6499e967d7543",
+      "size": 8682,
       "title": "快速开始",
       "category": "入门"
     },

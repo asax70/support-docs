@@ -22,7 +22,7 @@ static DEFAULT_LIBRARIES: &[(&str, &str, &str, &str)] = &[
     (
         "regulations",
         "相关规定",
-        "收录网络信息内容生态治理、多渠道分发服务等网信相关规定。",
+        "收录网络安全、网络信息内容治理、直播音视频、账号与未成年人保护等网信相关规定及违规内容细则。",
         "https://github.com/asax70/support-docs/releases/latest/download/regulations-manifest.json",
     ),
 ];
