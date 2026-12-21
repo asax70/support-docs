@@ -2,10 +2,10 @@
 title: 内容仓库规范
 description: 在 GitHub 上按数据库组织 Markdown 内容并自动发布 Release。
 category: 开发者
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
-每个数据库对应一个 GitHub 项目（内容仓库），只需要放 Markdown 文档和文档引用的资源文件。不要把客户端代码、构建产物和私钥放进去。正文中的本地图片会从内容目录按需读取并在阅读页显示（支持点击灯箱预览），外部图片按原地址懒加载；抓取 Google 文档时内嵌图片仍以 `*[图片]*` 占位文本保留。
+一个或多个数据库可以共用一个 GitHub 项目（内容仓库），每个数据库使用独立的 `libraries/<id>/content/` 目录。内容仓库只需要放 Markdown 文档和文档引用的资源文件。不要把客户端代码、构建产物和私钥放进去。正文中的本地图片会从内容目录按需读取并在阅读页显示（支持点击灯箱预览），外部图片按原地址懒加载；抓取 Google 文档时内嵌图片仍以 `*[图片]*` 占位文本保留。
 
 ## 目录结构
 
@@ -43,18 +43,26 @@ python validate.py --json
 
 ## 打包发布
 
-仓库内置的 GitHub Actions 工作流会在推送到 `main` 或手动运行 `workflow_dispatch` 时运行：
+仓库内置的 GitHub Actions 工作流会在推送到 `main` 或手动运行 `workflow_dispatch` 时先运行内容校验，再为默认数据库分别打包：
 
 ```bash
-python validate.py --content libraries/<library-id>/content
-python pack.py --content libraries/<library-id>/content --out dist
+python validate.py
+# 支持文档（本地内置库）
+python pack.py --content libraries/local-docs/content --out dist --version main-<run_number>
+# 相关规定（可选下载库）
+python pack.py --content libraries/regulations/content --out dist-regulations --prefix regulations --version main-<run_number>
 ```
 
-产物包括 `manifest.json`、`docs-bundle.zip` 和 `docs.db` 预构建索引，并创建一个 Release 上传这三个文件。客户端把这个 Release 的地址填到对应数据库的 `manifest` 中即可：
+产物包括 `manifest.json`、`docs-bundle.zip` 和 `docs.db` 预构建索引（带 `--prefix regulations` 时文件名分别为 `regulations-manifest.json`、`regulations-docs-bundle.zip`、`regulations-docs.db`，manifest 内的 `bundle.file` 与 `index.file` 也会同步带前缀），并创建一个 Release 上传两组共六个文件。客户端把对应库的 manifest 地址填到该数据库的 `manifest` 中即可：
 
 ```
+# 支持文档
 https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
+# 相关规定
+https://github.com/<owner>/<repo>/releases/latest/download/regulations-manifest.json
 ```
+
+同一个 GitHub 仓库可以存放多个数据库的 `libraries/<id>/content/`；每个库独立打包、独立生成 manifest，资产名用 `--prefix` 区分。远程 manifest 对应的数据库视为可选下载库：桌面打包脚本不会把该库的源内容打进便携包，客户端首次打开时显示 0 篇文档，用户点击“检查更新”后再下载内容与预构建索引。
 
 客户端不需要调用 GitHub API，也就不会受到每小时 60 次的未登录限流影响。`docs.db` 是预构建的 SQLite FTS5 索引，客户端校验后会直接安装；旧 manifest 没有 `index` 字段时仍会自动回退到本地重建索引。
 

@@ -34,6 +34,12 @@ New-Item -ItemType Directory -Path (Join-Path $buildStage 'libraries') -Force | 
 foreach ($lib in $registry.libraries) {
   $libId = [string]$lib.id
   if (-not $libId) { continue }
+  $manifestSpec = [string]$lib.manifest
+  # Libraries with a remote manifest are optional on-demand downloads; do not bundle their source content.
+  if ($manifestSpec -match '^https?://') {
+    Write-Output "optional library registered (not bundled): $libId"
+    continue
+  }
   $libSrc = Join-Path $root (Join-Path 'libraries' $libId)
   if (Test-Path -LiteralPath $libSrc) {
     Copy-Item -LiteralPath $libSrc -Destination (Join-Path $buildStage (Join-Path 'libraries' $libId)) -Recurse -Force

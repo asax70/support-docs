@@ -63,8 +63,8 @@ if ($dstItem.LinkType) { throw "jniLibs entry is still a symbolic link: $dst" }
 Write-Host "      liblocaldocs_lib.so: $($dstItem.Length) bytes"
 
 Write-Host '[2/4] Assembling Android release APK with Gradle...'
-$versionName = '1.2.0'
-$versionCode = 1002000
+$versionName = '1.3.0'
+$versionCode = 1003000
 $confPath = Join-Path $root 'src-tauri\tauri.conf.json'
 if (Test-Path -LiteralPath $confPath) {
     $conf = Get-Content -LiteralPath $confPath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -135,7 +135,15 @@ Write-Host '[4/4] Verifying signature...'
 & (Join-Path $buildTools 'apksigner.bat') verify --verbose $final
 if ($LASTEXITCODE -ne 0) { throw "apksigner verify failed" }
 
-$hash = (Get-FileHash -LiteralPath $final -Algorithm SHA256).Hash
+$sha = [System.Security.Cryptography.SHA256]::Create()
+$fs = [System.IO.File]::OpenRead($final)
+try {
+    $hash = -join ($sha.ComputeHash($fs) | ForEach-Object { $_.ToString('x2') })
+} finally {
+    $fs.Close()
+    $sha.Dispose()
+}
+$hash = $hash.ToUpperInvariant()
 $size = (Get-Item -LiteralPath $final).Length
 Write-Host "APK: $final"
 Write-Host "Size: $size bytes"

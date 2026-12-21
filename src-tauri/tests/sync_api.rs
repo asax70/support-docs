@@ -129,10 +129,19 @@ fn api_flow_update_create_search_reindex() {
 
     let libs = api::handle(&state, "GET", "/api/libraries", None);
     assert_ok(&libs);
-    assert_eq!(libs["libraries"].as_array().unwrap().len(), 1);
-    assert_eq!(libs["libraries"][0]["id"], "local-docs");
-    assert_eq!(libs["libraries"][0]["docs"], 0);
-    assert_eq!(libs["libraries"][0]["manifestConfigured"], true);
+    let lib_list = libs["libraries"].as_array().unwrap();
+    assert_eq!(lib_list.len(), 2);
+    assert_eq!(lib_list[0]["id"], "local-docs");
+    assert_eq!(lib_list[0]["docs"], 0);
+    assert_eq!(lib_list[0]["manifestConfigured"], true);
+    let regulations = lib_list.iter().find(|l| l["id"] == "regulations").unwrap();
+    assert_eq!(regulations["name"], "相关规定");
+    assert_eq!(regulations["docs"], 0);
+    assert_eq!(regulations["manifestConfigured"], true);
+    assert!(regulations["manifestSpec"]
+        .as_str()
+        .unwrap()
+        .ends_with("/releases/latest/download/regulations-manifest.json"));
 
     let upd = api::handle(&state, "POST", "/api/update?library=local-docs", None);
     assert_ok(&upd);
@@ -209,14 +218,14 @@ fn api_flow_update_create_search_reindex() {
     assert!(no_manifest["error"].as_str().unwrap().contains("未配置更新源"));
 
     let libs2 = api::handle(&state, "GET", "/api/libraries", None);
-    assert_eq!(libs2["libraries"].as_array().unwrap().len(), 2);
+    assert_eq!(libs2["libraries"].as_array().unwrap().len(), 3);
     let ids: Vec<&str> = libs2["libraries"]
         .as_array()
         .unwrap()
         .iter()
         .map(|l| l["id"].as_str().unwrap())
         .collect();
-    assert_eq!(ids, vec!["local-docs", "t1"]);
+    assert_eq!(ids, vec!["local-docs", "regulations", "t1"]);
 
     let reindex = api::handle(&state, "POST", "/api/reindex?library=local-docs", None);
     assert_ok(&reindex);
@@ -288,7 +297,7 @@ fn api_edit_delete_library_and_recover_corrupt_index() {
     fs::write(&t1_db, b"this is not a sqlite database").unwrap();
     let libs = api::handle(&state, "GET", "/api/libraries", None);
     assert_ok(&libs);
-    assert_eq!(libs["libraries"].as_array().unwrap().len(), 2);
+    assert_eq!(libs["libraries"].as_array().unwrap().len(), 3);
     let t1_summary = libs["libraries"].as_array().unwrap().iter().find(|l| l["id"] == "t1").unwrap();
     assert!(t1_summary["indexError"].as_str().is_some(), "summary: {t1_summary}");
     assert_eq!(t1_summary["docs"], 0);
@@ -306,6 +315,21 @@ fn api_edit_delete_library_and_recover_corrupt_index() {
     assert_ok(&removed);
     assert_eq!(removed["library"], "t1");
     assert!(!td.join("libraries").join("t1").exists());
+    let remaining = api::handle(&state, "GET", "/api/libraries", None);
+    assert_eq!(remaining["libraries"].as_array().unwrap().len(), 2);
+    let remaining_ids: Vec<&str> = remaining["libraries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(remaining_ids, vec!["local-docs", "regulations"]);
+
+    // Optional library can be deleted just like any other library.
+    let removed_optional = api::handle(&state, "POST", "/api/libraries/delete?library=regulations", None);
+    assert_ok(&removed_optional);
+    assert_eq!(removed_optional["library"], "regulations");
+    assert!(!td.join("libraries").join("regulations").exists());
     let remaining = api::handle(&state, "GET", "/api/libraries", None);
     assert_eq!(remaining["libraries"].as_array().unwrap().len(), 1);
     assert_eq!(remaining["libraries"][0]["id"], "local-docs");
@@ -338,10 +362,21 @@ fn android_first_run_seed_provides_default_library() {
     api::startup(&state);
     let libs = api::handle(&state, "GET", "/api/libraries", None);
     assert_ok(&libs);
-    assert_eq!(libs["libraries"].as_array().unwrap().len(), 1);
-    assert_eq!(libs["libraries"][0]["id"], "local-docs");
-    assert_eq!(libs["libraries"][0]["docs"], 7);
-    assert_eq!(libs["libraries"][0]["indexOrigin"], "prebuilt");
+    let lib_list = libs["libraries"].as_array().unwrap();
+    assert_eq!(lib_list.len(), 2);
+    let local = lib_list.iter().find(|l| l["id"] == "local-docs").unwrap();
+    assert_eq!(local["name"], "支持文档");
+    assert_eq!(local["docs"], 7);
+    assert_eq!(local["indexOrigin"], "prebuilt");
+    let regulations = lib_list.iter().find(|l| l["id"] == "regulations").unwrap();
+    assert_eq!(regulations["name"], "相关规定");
+    assert_eq!(regulations["docs"], 0);
+    assert_eq!(regulations["manifestConfigured"], true);
+    assert!(regulations["manifestSpec"]
+        .as_str()
+        .unwrap()
+        .ends_with("/releases/latest/download/regulations-manifest.json"));
+    assert!(td.join("libraries").join("regulations").join("content").is_dir());
 
     let search = api::handle(&state, "GET", "/api/search?library=local-docs&q=便携版&limit=10", None);
     assert_ok(&search);

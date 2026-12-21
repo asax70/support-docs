@@ -12,12 +12,20 @@ use crate::assets;
 use crate::index::{self, connect};
 use crate::sync;
 
-static DEFAULT_LIBRARIES: &[(&str, &str, &str, &str)] = &[(
-    "local-docs",
-    "支持文档",
-    "支持文档的示例文档库",
-    "dist/manifest.json",
-)];
+static DEFAULT_LIBRARIES: &[(&str, &str, &str, &str)] = &[
+    (
+        "local-docs",
+        "支持文档",
+        "支持文档的示例文档库",
+        "dist/manifest.json",
+    ),
+    (
+        "regulations",
+        "相关规定",
+        "收录网络信息内容生态治理、多渠道分发服务等网信相关规定。",
+        "https://github.com/asax70/support-docs/releases/latest/download/regulations-manifest.json",
+    ),
+];
 
 #[derive(Clone)]
 pub struct AppState {

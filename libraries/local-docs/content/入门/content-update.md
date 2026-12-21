@@ -2,10 +2,12 @@
 title: 下载与更新数据库
 description: 每个数据库独立配置更新源，按数据库检查更新；自动更新默认关闭。
 category: 入门
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
 每个数据库对应一个独立的更新源：GitHub 项目（或内容仓库）由 GitHub Actions 打包成 Release 资产，包含 `manifest.json` 清单、`docs-bundle.zip` 文档压缩包和 `docs.db` 预构建索引。客户端只负责下载和校验，不在线查询。Windows 桌面便携版、Android APK 与 Python 服务端使用相同的 manifest 格式、目录结构和校验规则。
+
+从 v1.3.0 起，客户端默认注册“支持文档”和“相关规定”两个数据库。“支持文档”随桌面便携包与 Android 安装包内置，离线即可使用；“相关规定”不内置内容，更新源指向发布页的 `regulations-manifest.json`，在数据库下拉框选择“相关规定”后点击右上角“检查更新”即可按需下载，未下载时文档数为 0，不影响其他数据库。相关 Release 资产包括 `regulations-manifest.json`、`regulations-docs-bundle.zip` 与 `regulations-docs.db`。
 
 在 Android 上，`libraries.json`、`libraries/<id>/` 和 `dist/` 都位于应用私有目录中；内置示例库会在首次启动时自动解包，之后新建数据库时填写的 GitHub Release manifest 地址同样可以检查更新。Android 端不支持直接编辑私有目录里的文件，建议通过界面新建数据库并填写更新源，或通过 adb 备份/恢复整个应用数据。
 

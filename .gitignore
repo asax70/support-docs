@@ -12,6 +12,7 @@ credentials/
 service-account*.json
 google-service-account*.json
 release/
+dist-regulations/
 src-tauri/target/
 src-tauri/gen/android/build/
 src-tauri/gen/android/buildSrc/build/

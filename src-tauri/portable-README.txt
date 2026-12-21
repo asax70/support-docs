@@ -12,5 +12,10 @@
 
 本版本内置：
 - support-docs.exe  Tauri 2 + Rust 桌面客户端
-- libraries/local-docs/content  支持文档示例库
-- dist/  示例库的本地更新源（manifest.json / docs-bundle.zip / docs.db）
+- libraries/local-docs/content  支持文档示例库（随包内置，离线可用）
+- dist/  支持文档的本地更新源（manifest.json / docs-bundle.zip / docs.db）
+
+默认注册的数据库：
+- 支持文档：内置示例库，可直接搜索阅读。
+- 相关规定：可选下载库，不随包附带内容。在侧栏数据库下拉框选择“相关规定”，
+  再点击右上角“检查更新”即可从 GitHub Release 按需下载并建立本地索引。

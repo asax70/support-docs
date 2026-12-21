@@ -41,7 +41,13 @@ DEFAULT_LIBRARIES = [
         "name": "支持文档",
         "description": "支持文档的示例文档库",
         "manifest": "dist/manifest.json",
-    }
+    },
+    {
+        "id": "regulations",
+        "name": "相关规定",
+        "description": "收录网络信息内容生态治理、多渠道分发服务等网信相关规定。",
+        "manifest": "https://github.com/asax70/support-docs/releases/latest/download/regulations-manifest.json",
+    },
 ]
 
 CONFIG: dict = {

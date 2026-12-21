@@ -52,7 +52,7 @@ def collect_files(content_dir: Path) -> list[Path]:
     return result
 
 
-def pack(content_dir: Path, out_dir: Path, version: str | None = None) -> dict:
+def pack(content_dir: Path, out_dir: Path, version: str | None = None, prefix: str = "") -> dict:
     content_dir = Path(content_dir).resolve()
     out_dir = Path(out_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -62,8 +62,14 @@ def pack(content_dir: Path, out_dir: Path, version: str | None = None) -> dict:
     if not files:
         raise SystemExit(f"no content files found under {content_dir}")
 
-    bundle_path = out_dir / "docs-bundle.zip"
-    tmp_bundle = out_dir / "docs-bundle.zip.tmp"
+    prefix = (prefix or "").strip().strip("-")
+    stem = f"{prefix}-" if prefix else ""
+    bundle_name = f"{stem}docs-bundle.zip"
+    db_name = f"{stem}docs.db"
+    manifest_name = f"{stem}manifest.json"
+
+    bundle_path = out_dir / bundle_name
+    tmp_bundle = out_dir / f"{bundle_name}.tmp"
     entries = []
     with zipfile.ZipFile(tmp_bundle, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for f in files:
@@ -85,8 +91,8 @@ def pack(content_dir: Path, out_dir: Path, version: str | None = None) -> dict:
 
     # Build a ready-to-use SQLite FTS5 index alongside the bundle. Clients can
     # install it directly after hash validation and fall back to local indexing.
-    db_path = out_dir / "docs.db"
-    tmp_db = out_dir / f".docs.db.tmp-{os.getpid()}"
+    db_path = out_dir / db_name
+    tmp_db = out_dir / f".{db_name}.tmp-{os.getpid()}"
     try:
         if tmp_db.exists():
             tmp_db.unlink()
@@ -126,7 +132,7 @@ def pack(content_dir: Path, out_dir: Path, version: str | None = None) -> dict:
         "index": index_meta,
         "files": entries,
     }
-    manifest_path = out_dir / "manifest.json"
+    manifest_path = out_dir / manifest_name
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
 
@@ -136,8 +142,9 @@ def main() -> None:
     ap.add_argument("--content", default="libraries/local-docs/content")
     ap.add_argument("--out", default="dist")
     ap.add_argument("--version", default=None)
+    ap.add_argument("--prefix", default="", help="可选资产名前缀，例如 regulations 生成 regulations-manifest.json / regulations-docs-bundle.zip / regulations-docs.db")
     args = ap.parse_args()
-    manifest = pack(Path(args.content), Path(args.out), args.version)
+    manifest = pack(Path(args.content), Path(args.out), args.version, args.prefix)
     print(json.dumps({
         "contentVersion": manifest["contentVersion"],
         "files": len(manifest["files"]),

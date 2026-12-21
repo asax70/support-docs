@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "2026.12.20-support-docs-10",
-  "generatedAt": "2026-12-20T08:12:43Z",
+  "contentVersion": "2026.12.22-support-docs-12",
+  "generatedAt": "2026-12-21T17:00:45Z",
   "bundle": {
     "file": "docs-bundle.zip",
-    "sha256": "99e6efda2643832be5e5356fd9ccb8433ebe2e0344828579ffd866a565a87e73",
-    "size": 17642
+    "sha256": "9a1019590fed41720cee750648c8750b7108e766c566ca97ddea38a6710d9b48",
+    "size": 18356
   },
   "index": {
     "schemaVersion": 1,
     "file": "docs.db",
-    "sha256": "83077bcc90dc05d1c24e9efde1479fab960017cfdac3c06e93d669b30fe0b82b",
-    "size": 225280,
+    "sha256": "485bda620c6e5ec09443dcb002c60d487cbda9e27bf8472199164f3ed547923d",
+    "size": 237568,
     "tokenizer": "cjk-bigram-v1",
-    "contentVersion": "2026.12.20-support-docs-10",
+    "contentVersion": "2026.12.22-support-docs-12",
     "docs": 7,
     "sections": 49
   },
@@ -25,8 +25,8 @@
     },
     {
       "path": "入门/content-update.md",
-      "sha256": "9384959cadb5735e5e3b9a1c88742bb477f4df72fbd6d8b688a6ede517f7732c",
-      "size": 5041,
+      "sha256": "5631bd9dd84638ac9916705f30a93ed9e23747245be2b8854cf8a2c041cfea6e",
+      "size": 5593,
       "title": "下载与更新数据库",
       "category": "入门"
     },
@@ -39,8 +39,8 @@
     },
     {
       "path": "入门/getting-started.md",
-      "sha256": "2e656754fd0e1aeb596b300a37c8fa2f2311fdab7a99664f744fb45e2a8b2fb5",
-      "size": 8218,
+      "sha256": "90d716c1249707cdceed1d039153382d6b9825b4f9985e5bbff88b0fb33adc46",
+      "size": 8582,
       "title": "快速开始",
       "category": "入门"
     },
@@ -67,8 +67,8 @@
     },
     {
       "path": "开发者/content-repo.md",
-      "sha256": "76374b762bd4192f8e5adeba950e245ef0fe3e35e7736b83d4566460430d96c2",
-      "size": 6393,
+      "sha256": "27797fcff947ab9bcc7c99661cc40f0eabdff4d05241918f4cac355e1ec0373c",
+      "size": 7452,
       "title": "内容仓库规范",
       "category": "开发者"
     }
